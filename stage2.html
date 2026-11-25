@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>城市能源綠洲演習 D2</title>
+<!-- ===== Firebase 多人同步設定：把 Firebase 主控台給的設定貼進下面 ===== -->
+<script>
+window.FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA-8HBS-hN_7TXn2p4RhnykoKsaXtj0gbo",
+  authDomain: "oasis-sync.firebaseapp.com",
+  projectId: "oasis-sync",
+  storageBucket: "oasis-sync.firebasestorage.app",
+  messagingSenderId: "21331747041",
+  appId: "1:21331747041:web:0bf1b68e06438c672b17a0"
+};
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* 資料庫轉接（請保留這一段）：
+   1. 連得上 Firebase → 多人同步（GitHub 網址一律用這個）
+   2. 在 claude.ai 裡且有內建資料庫 → 用 claude.ai 的資料庫
+   3. 都連不上 → 單機模式：資料只存在這台裝置的瀏覽器（同一瀏覽器多個分頁會同步） */
+(function(){
+  const native = window.claude;
+  const ONLINE_ONLY = /github\.io$/i.test(location.hostname);
+  let fsdb = null;
+  try{
+    const c = window.FIREBASE_CONFIG || {};
+    if(c.apiKey && c.projectId && window.firebase){
+      firebase.initializeApp(c);
+      fsdb = firebase.firestore();
+      fsdb.settings({ ignoreUndefinedProperties:true, experimentalAutoDetectLongPolling:true, merge:true });
+    }
+  }catch(e){ console.error("Firebase 初始化失敗", e); fsdb = null; }
+
+  function makeLocalDb(){
+    const KEY = "oasis-local-db";
+    let store = {};
+    try{ store = JSON.parse(localStorage.getItem(KEY) || "{}"); }catch(e){}
+    const persist = () => { try{ localStorage.setItem(KEY, JSON.stringify(store)); }catch(e){} };
+    const listeners = new Set();
+    const notify = () => setTimeout(()=>listeners.forEach(l=>{ try{ l(); }catch(e){ console.error(e); } }), 0);
+    try{ window.addEventListener("storage", e=>{ if(e.key===KEY){ try{ store = JSON.parse(e.newValue||"{}"); }catch(x){} notify(); } }); }catch(e){}
+    const clean = v => JSON.parse(JSON.stringify(v));
+    const parentOf = p => p.split("/").slice(0,-1).join("/");
+    const snap = path => ({ id:path.split("/").pop(), exists: Object.prototype.hasOwnProperty.call(store,path), data:()=> store[path]===undefined? undefined : clean(store[path]), metadata:{ fromCache:false }, ref:docRef(path) });
+    function watch(read, fn){ let last; const l=()=>{ const r=read(); if(r.key===last) return; last=r.key; fn(r.val); }; listeners.add(l); setTimeout(l,0); return ()=>listeners.delete(l); }
+    function docRef(path){
+      return {
+        id:path.split("/").pop(), path,
+        get: async()=>snap(path),
+        set: async v=>{ store[path]=clean(v); persist(); notify(); },
+        update: async v=>{ if(!(path in store)){ const e=new Error("找不到資料"); e.code="not-found"; throw e; } store[path]={ ...store[path], ...clean(v) }; persist(); notify(); },
+        delete: async()=>{ delete store[path]; persist(); notify(); },
+        onSnapshot: (fn)=>watch(()=>({ key:JSON.stringify(store[path]??null), val:snap(path) }), fn)
+      };
+    }
+    function query(path, ord, lim){
+      const list = () => {
+        let d = Object.keys(store).filter(k=>parentOf(k)===path).map(snap);
+        ord.forEach(([f,dir])=>d.sort((a,b)=>{ const x=a.data()?.[f], y=b.data()?.[f]; const c = x===y?0 : x==null?-1 : y==null?1 : x<y?-1:1; return dir==="desc"? -c : c; }));
+        return lim!=null? d.slice(0,lim) : d;
+      };
+      const qs = () => { const d=list(); return { docs:d, size:d.length, empty:!d.length, metadata:{ fromCache:false } }; };
+      return {
+        orderBy:(f,dir="asc")=>query(path,[...ord,[f,dir]],lim),
+        limit:n=>query(path,ord,n),
+        doc:id=>docRef(path+"/"+id),
+        get: async()=>qs(),
+        add: async v=>{ const id="L"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); store[path+"/"+id]=clean(v); persist(); notify(); return docRef(path+"/"+id); },
+        onSnapshot:(fn)=>watch(()=>{ const r=qs(); return { key:JSON.stringify(r.docs.map(x=>[x.id,store[x.ref.path]])), val:r }; }, fn)
+      };
+    }
+    return { doc:p=>docRef(p), collection:p=>query(p,[],null) };
+  }
+
+  async function reachable(db){
+    try{
+      await Promise.race([ db.doc("config/current").get({ source:"server" }), new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),8000)) ]);
+      return true;
+    }catch(e){ console.warn("Firebase 連不上", e); return false; }
+  }
+  let chosen = null;
+  async function pickDb(){
+    if(chosen) return chosen;
+    if(fsdb && (ONLINE_ONLY || await reachable(fsdb))){ window.__DB_MODE="firebase"; return chosen=fsdb; }
+    if(ONLINE_ONLY){ window.__DB_MODE="none"; return null; }
+    try{ const d = native?.use ? await native.use("db") : null; if(d){ window.__DB_MODE="claude"; return chosen=d; } }catch(e){}
+    window.__DB_MODE="local"; return chosen=makeLocalDb();
+  }
+  const blobDownloads = { save: async ({ filename, data }) => {
+    const blob = data instanceof Blob ? data : new Blob([data], { type: /\.json$/i.test(filename) ? "application/json" : "text/csv;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  } };
+  async function pickDownloads(){
+    try{ const d = native?.use ? await native.use("downloads") : null; if(d) return d; }catch(e){}
+    return blobDownloads;
+  }
+  window.claude = { use: async name => name==="db" ? pickDb() : name==="downloads" ? pickDownloads() : (native?.use ? native.use(name) : null) };
+})();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap">
+<style>
+:root{
+  --night:#0a1016; --panel:#16212a; --panel2:#1d2a34; --line:#2a3a46;
+  --fg:#eef3f4; --muted:#93a6ae; --dim:#61747d; --glow2:#ffe7a3;
+  --yellow:#f3c531; --orange:#ff8b3d; --red:#ff4e55; --green:#3fd08f;
+  --gov:#b9a2ff; --tech:#56d0e4; --soc:#ff9db1;
+  --f-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --f-story:"Noto Serif TC","Noto Sans TC",serif;
+  --f-num:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{margin:0;background:var(--night);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) calc(48px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--yellow);color:#1a1500;border-color:var(--yellow);font-weight:700}
+button.sel{background:var(--fg);color:var(--night);border-color:var(--fg)}
+input,textarea{background:#0d151b;border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+textarea{min-height:60px;resize:vertical}
+h1,h2,h3{margin:0;text-wrap:balance} p{margin:0} a{color:inherit}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .dim{color:var(--dim)} .small{font-size:13px}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.stack{display:grid;gap:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:12.5px;border:1px solid var(--line);white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
+.g-gov{color:var(--gov)} .g-tech{color:var(--tech)} .g-soc{color:var(--soc)}
+.ok{color:var(--green)} .warn{color:var(--yellow)} .bad{color:var(--red)}
+.banner{border:1px solid var(--orange);color:var(--orange);background:#2a1a10;border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.blink{animation:flash 1s ease-in-out infinite} @keyframes flash{50%{opacity:.3}}
+@keyframes blink{to{visibility:hidden}}
+.landing{max-width:960px;margin:4vh auto 0;display:grid;gap:24px}
+.landing h1{font-family:var(--f-story);font-size:clamp(30px,5.4vw,54px);font-weight:900;line-height:1.15}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.role{display:grid;gap:4px;text-align:left;padding:18px;border-radius:14px;background:var(--panel);border:1px solid var(--line);text-decoration:none;color:var(--fg)}
+.role b{font-size:19px} .role.main{border-color:var(--glow2);background:linear-gradient(160deg,#2a2615,var(--panel) 60%)}
+.foot{font-size:11.5px;color:var(--dim);text-align:center;margin-top:18px}
+
+/* 店長畫面 */
+.wrap{max-width:1400px;width:100%;margin:0 auto;display:grid;gap:12px}
+.hud{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:20;background:var(--night);padding-block:8px;margin-top:-8px}
+.hud .clock{font-family:var(--f-num);font-size:20px;font-weight:600}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tabs button{border-radius:999px;position:relative;padding:9px 6px;font-weight:700}
+.tabs button.on{background:var(--fg);color:var(--night);border-color:var(--fg)}
+.badge{position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;display:grid;place-items:center;padding:0 4px}
+
+/* 供需平衡 */
+.bal{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:12px}
+.bal.ok{border-left-color:var(--green)} .bal.bad{border-left-color:var(--red)}
+.bal-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.verdict{font-size:clamp(20px,4.6vw,26px);font-weight:900;line-height:1.25}
+.bal-num{font-family:var(--f-num);text-align:right;line-height:1.05;white-space:nowrap}
+.bal-num b{font-size:clamp(24px,5vw,32px);font-weight:600;display:block}
+.bal-num span{font-size:11.5px;color:var(--muted)}
+.unmet{display:flex;flex-wrap:wrap;gap:6px}
+.unmet span{font-size:13px;border-radius:8px;padding:3px 9px;background:#2a1013;border:1px solid #5a2228;color:#ffb3b7}
+.unmet span.hid{background:transparent;border-style:dashed;color:var(--muted)}
+.delta{font-size:12.5px;border-radius:999px;padding:1px 9px;border:1px solid currentColor;display:inline-block;animation:dpop .4s ease-out}
+@keyframes dpop{from{transform:scale(1.25);opacity:0}}
+.sd{display:grid;gap:6px}
+.sd-row{display:grid;grid-template-columns:2.6em minmax(0,1fr) 5.6em;gap:8px;align-items:center}
+.sd-row .lbl{font-size:14px;font-weight:700}
+.sd-row .val{font-family:var(--f-num);font-size:14px;text-align:right}
+.track{position:relative;height:26px;border-radius:7px;background:#0d151b;border:1px solid var(--line);overflow:hidden;display:flex}
+.track i{height:100%;display:block;flex:none;transition:width .6s;border-right:1px solid rgba(10,16,22,.6)}
+.pend{background-image:repeating-linear-gradient(45deg,rgba(10,16,22,.75) 0 5px,transparent 5px 10px)!important}
+.ghost{background:repeating-linear-gradient(45deg,rgba(255,78,85,.55) 0 5px,transparent 5px 10px)!important;border:1px dashed var(--red)}
+.track .mark{position:absolute;top:-2px;bottom:-2px;border-left:2px dashed var(--fg);z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:var(--muted);padding-left:calc(2.6em + 8px)}
+.legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.legend s{color:var(--dim)}
+.tl{position:relative;height:16px;border-radius:8px;background:#0d151b;border:1px solid var(--line)}
+.tl i{position:absolute;top:0;bottom:0;display:block}
+.tl .lit{background:var(--glow2)} .tl .off{background:var(--red);background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.35) 0 4px,transparent 4px 8px)}
+.tl .past{opacity:.35}
+.tl .now{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--fg);border-radius:2px;z-index:3}
+.tl .arr{position:absolute;top:-6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--green);border:2px solid var(--night);z-index:3}
+.ticks{position:relative;height:15px;font-size:11px;color:var(--dim);font-family:var(--f-num)}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none} .ticks span:last-child{transform:translateX(-100%);color:var(--glow2)}
+.mini{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;width:100%;padding:6px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--line)}
+
+/* 抽籤 */
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px}
+.chip{font-size:12.5px;border-radius:8px;padding:4px 9px;border:1px solid var(--line);background:var(--panel);display:flex;gap:6px;align-items:baseline;line-height:1.35}
+.chip .dim{white-space:nowrap}
+.chip.sup{border-left:3px solid var(--green)} .chip.dem{border-left:3px solid var(--soc)}
+.chip b{font-weight:700} .chip .q{color:var(--dim);font-family:var(--f-num)}
+.drawgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.dcard{border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:12px 14px;display:grid;gap:8px;align-content:start;border-top:4px solid var(--green)}
+.dcard.dem{border-top-color:var(--soc)}
+.dcard b{font-size:16px}
+.dcard .res{font-size:22px;font-weight:900;font-family:var(--f-story);min-height:1.4em;line-height:1.3}
+.dcard .res.q{color:var(--dim);font-family:var(--f-num)}
+.dcard.rolling .res{color:var(--yellow)}
+.dcard.flash{animation:glow 1.6s ease-out}
+@keyframes glow{0%{box-shadow:0 0 0 0 rgba(243,197,49,.9)}100%{box-shadow:0 0 0 22px rgba(243,197,49,0)}}
+.sidetag{font-size:11.5px;font-weight:700;border-radius:4px;padding:0 6px}
+.sidetag.sup{background:var(--green);color:#04170e} .sidetag.dem{background:var(--soc);color:#250810}
+
+/* 卡片 */
+.card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 14px;display:grid;gap:8px}
+.card.on{border-color:var(--glow2);background:linear-gradient(150deg,#26220f,var(--panel) 70%)}
+.card.live{border-color:var(--green)} .card.coming{border-color:var(--yellow)} .card.fail{border-color:var(--red);opacity:.8}
+.card.need{border-left:4px solid var(--red)}
+.card h3{font-size:16px}
+.kw{font-family:var(--f-num);font-size:13px;color:var(--muted)}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.opts button{padding:6px 11px;font-size:14px}
+.stepper{display:flex;align-items:center;gap:6px}
+.stepper button{min-width:42px;height:42px;padding:0 8px;font-size:18px}
+.stepper .num{min-width:58px;text-align:center;font-size:18px}
+.tags{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.tg{font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:transparent}
+.tg.on{border-color:var(--orange);color:var(--orange);background:#2a1a10}
+.opt{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0d151b;text-align:left;width:100%}
+.opt.sel{border-color:var(--yellow);background:#2a2610;color:var(--fg)}
+.opt b{font-family:var(--f-num)}
+.scard{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.scard header{padding:12px 16px;background:var(--panel2);border-bottom:1px solid var(--line);display:grid;gap:4px}
+.scard .body{padding:12px 16px;display:grid;gap:14px}
+.q{display:grid;gap:8px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:620px}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:13px}
+
+/* 說明視窗 */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(3,6,9,.82);display:grid;place-items:center;
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.story{width:min(620px,100%);max-height:100%;overflow:auto;background:linear-gradient(170deg,#1b1a12,#12181d 45%);border:1px solid #4a4430;border-radius:18px;padding:22px 24px;display:grid;gap:14px}
+.story .kicker{font-family:var(--f-num);color:var(--glow2);font-size:13px;letter-spacing:.1em}
+.story h2{font-family:var(--f-story);font-size:clamp(22px,4vw,30px);font-weight:900}
+.story .text{font-family:var(--f-story);font-size:18px;line-height:1.85;white-space:pre-wrap;min-height:2em}
+.story .text.big{font-size:clamp(26px,6vw,36px);font-weight:900;line-height:1.35}
+.story .caret::after{content:"▍";color:var(--glow2);animation:blink 1s steps(2,start) infinite}
+.story.draw{border-color:var(--yellow);background:linear-gradient(170deg,#2a2510,#12181d 55%)}
+.story.alarm{border-color:var(--red);background:linear-gradient(170deg,#2a0e10,#12181d 50%)}
+
+/* 主螢幕 */
+.topbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:stretch;margin-bottom:14px}
+.lampbox{display:grid;gap:2px;padding:8px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);min-width:150px}
+.lampbox .v{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px}
+.bulb{width:15px;height:15px;border-radius:50%;box-shadow:0 0 14px currentColor;background:currentColor;display:inline-block}
+.bigclock{display:grid;justify-items:end;padding:6px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.bigclock .t{font-family:var(--f-num);font-size:44px;font-weight:600;line-height:1.05}
+.console{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+.lights{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.light{border-radius:12px;padding:10px;background:#0d151b;border:1px solid var(--line);display:grid;gap:3px;text-align:center}
+.light .b2{width:34px;height:34px;border-radius:50%;margin:0 auto;background:var(--glow2);box-shadow:0 0 20px 5px rgba(255,236,180,.5)}
+.light.warn .b2{background:var(--yellow);box-shadow:0 0 14px 3px rgba(243,197,49,.5)}
+.light.dark .b2{background:#1a232b;box-shadow:none}
+.light b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.newsbox{border-radius:14px;border:1px solid #4a4430;background:linear-gradient(170deg,#1b1a12,#12181d 60%);padding:14px 18px;display:grid;gap:6px}
+.newsbox .text{font-family:var(--f-story);font-size:19px;line-height:1.7}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .n{font-family:var(--f-num);font-size:30px;font-weight:600;line-height:1.1}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:22px minmax(0,1fr) 30px;gap:8px;align-items:center;font-size:13.5px}
+.bar .tr{height:14px;border-radius:7px;background:var(--panel2);overflow:hidden}
+.bar .tr i{display:block;height:100%;background:var(--glow2)}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:45;overflow:auto;
+  padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) 16px;display:grid;gap:14px;align-content:start}
+.drawer section{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--yellow);color:#1a1500;border:0;font-weight:700;border-radius:999px;padding:11px 20px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(110px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--night);padding:9px 16px;border-radius:12px;z-index:60;font-size:14px;max-width:min(560px,calc(100% - 32px));text-align:center}
+.form{display:grid;gap:12px} .field{display:grid;gap:6px} .field>label,.field>.lbl{font-weight:700;font-size:14px}
+.choicebtns{display:flex;gap:6px;flex-wrap:wrap}
+.needlist{display:grid;gap:8px}
+.tierchip{font-size:12px;border-radius:4px;padding:0 6px;font-weight:700}
+.t1{background:var(--red);color:#1a0505} .t2{background:var(--yellow);color:#1a1500} .t3{background:var(--dim);color:var(--fg)}
+.verdictb{display:flex;gap:4px;flex-wrap:wrap} .verdictb button{font-size:12.5px;padding:4px 9px} .verdictb button.on{background:var(--fg);color:var(--night)}
+@media (max-width:1000px){ .console{grid-template-columns:minmax(0,1fr)} .topbar{grid-template-columns:minmax(0,1fr) auto} .topbar>div:first-child{grid-column:1/-1} }
+@media (max-width:520px){ .bigclock .t{font-size:32px} .story{padding:18px} }
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* v3：三組分工與流程 */
+.gpill{font-weight:700}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.stp{font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.stp.done{border-color:#24563f;color:var(--green);background:#0f2219}
+.stp.wait{border-color:var(--yellow);color:var(--yellow);background:#2a2610;font-weight:700}
+.stp.no{border-color:#5a2228;color:#ff9aa0;background:#2a1013}
+.todobox{border-radius:14px;border:1px solid var(--yellow);background:#1f1c10;padding:10px 14px;display:grid;gap:6px}
+.todobox b{font-size:13px;color:var(--yellow);letter-spacing:.1em}
+.todobox button{text-align:left;background:transparent;border:0;border-bottom:1px dashed #4a4430;border-radius:0;padding:6px 2px;font-size:14.5px}
+.todobox button:last-child{border-bottom:0}
+.ro{border:1px dashed var(--muted);color:var(--muted);border-radius:12px;padding:8px 12px;font-size:13.5px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.pipe{width:100%;border-collapse:separate;border-spacing:0 6px;min-width:0;font-size:14px}
+.pipe th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:0 6px;border:0}
+.pipe td{padding:8px 6px;background:var(--panel);border:0;vertical-align:middle}
+.pipe td:first-child{border-radius:10px 0 0 10px;font-weight:700;white-space:nowrap}
+.pipe td:last-child{border-radius:0 10px 10px 0}
+.cell{font-size:13px;display:inline-block;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.cell.done{color:var(--green)} .cell.todobox{color:var(--dim)} .cell.no{color:#ff9aa0;background:#2a1013}
+.cell.wait{color:#1a1500;background:var(--yellow);font-weight:700;animation:flash 1.6s ease-in-out infinite}
+.grpstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grpstat>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 10px;border-top:3px solid currentColor}
+.grpstat .n{font-family:var(--f-num);font-size:26px;font-weight:600;line-height:1.1}
+.drawgrid.compact{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.drawgrid.compact .dcard{padding:8px 10px;gap:4px}
+.drawgrid.compact .dcard b{font-size:13.5px}
+.drawgrid.compact .dcard .res{font-size:17px}
+.drawgrid.compact .dcard button{padding:5px 10px}
+.dcard.risk{border-top-color:var(--orange)} .sidetag.risk{background:var(--orange);color:#1f0d02} .chip.risk{border-left:3px solid var(--orange)}
+.bigbal .verdict{font-size:34px} .bigbal .bal-num b{font-size:40px}
+.tabs.n3{grid-template-columns:repeat(3,1fr)} .tabs.n2{grid-template-columns:repeat(2,1fr)} .tabs.n1{grid-template-columns:1fr}
+.holdbar{border:2px solid var(--yellow);background:#2a2610;border-radius:14px;padding:10px 14px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.holdbar b{color:var(--yellow);font-size:17px}
+.prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px dashed var(--line);padding:6px 0;font-size:14px}
+select{background:#0d151b;border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--fg);font:inherit}
+.coachbox{border-radius:14px;border:2px solid var(--yellow);background:#221f0e;padding:12px 14px;display:grid;gap:8px}
+.coachbox .ct{font-size:18px;line-height:1.35}
+.coachbox.idle{border:1px solid var(--line);background:var(--panel)}
+.coachbox.host .say{margin-top:6px;font-family:var(--f-story);font-size:16px;line-height:1.7;color:var(--glow2)}
+.coachpulse{animation:cpulse 1.1s ease-in-out 4;outline:3px solid var(--yellow);outline-offset:3px}
+@keyframes cpulse{50%{outline-color:transparent}}
+.story.coach{border-color:var(--yellow)}
+.demo{border-color:var(--tech)}
+.dm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.dm-row,.dm-src{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px;background:#0d151b}
+.dm-row[role=button],.dm-src[role=button]{cursor:pointer}
+.dm-row.sel,.dm-src.sel{border-color:var(--tech);background:#0f2027}
+.dm-bar{height:12px;border-radius:6px;background:#26343e;overflow:hidden}
+.dm-bar i{display:block;height:100%;background:var(--glow2)}
+.dm-res{border-radius:12px;padding:10px 12px;background:#10261c;border:1px solid #24563f;font-size:14.5px}
+.goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;background:linear-gradient(120deg,#1b2a1f,var(--panel) 60%);border:1px solid #2f5a3e;border-radius:14px;padding:10px 14px}
+.goal-main{display:grid;gap:2px}
+.goal-main b{font-size:17px}
+.goal-cd{display:grid;justify-items:end}
+.goal-cd b{font-size:22px;font-weight:600;color:var(--glow2)}
+.goal-st{grid-column:1/-1;display:flex;gap:16px;font-size:13.5px}
+.goal.big .goal-main b{font-size:22px}
+.goal.big .goal-cd b{font-size:34px}
+.hud .clock{min-width:7.5em}
+.bal.preview{border-style:dashed;border-color:var(--tech);border-left-color:var(--tech)}
+.pvtag{justify-self:start;font-size:12.5px;font-weight:700;color:#04212a;background:var(--tech);border-radius:6px;padding:2px 8px}
+.turnbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;background:#0f1b24;border:1px solid var(--tech);border-radius:12px;padding:6px 10px;font-size:13.5px}
+.turnbar .tl-h{font-weight:900;color:var(--tech);letter-spacing:.08em}
+.turnbar .tchip{border-radius:8px;padding:2px 8px;background:var(--panel2)}
+.turnbar .tchip.me{background:#3a3210;outline:2px solid var(--yellow)}
+.turnbar.big{font-size:17px;padding:10px 14px}
+.turntoast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;background:#0f1b24;border:2px solid var(--tech);color:var(--fg);border-radius:14px;padding:10px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:min(560px,calc(100% - 24px));font-size:15px;display:grid;gap:2px}
+.turntoast.in{animation:tin .35s ease-out}
+@keyframes tin{from{transform:translate(-50%,30px);opacity:0}}
+
+.lastnote{flex-basis:100%;font-size:12.5px;color:var(--muted)}
+.lastnote [data-live]{color:var(--fg)}
+.turntoast{pointer-events:none;opacity:.97}
+
+.turnbar .tchip.idle{opacity:.55}
+.turnbar .tchip.act{background:#1d3340}
+.turnbar .tchip.me.act{background:#3a3210}
+
+.turnbar .tchip.next{opacity:.7;background:var(--panel2)}
+.turnbar .tchip.now{background:#1d3340;outline:2px solid var(--tech)}
+.turnbar .tchip.me.now{background:#3a3210;outline:2px solid var(--yellow)}
+
+.goal-prog{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:12.5px}
+.goal-prog .gp{border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--dim)}
+.goal-prog .gp.done{color:var(--green);border-color:#24563f}
+.goal-prog .gp.cur{color:#1a1500;background:var(--glow2);border-color:var(--glow2);font-weight:700}
+.endbox{border:2px solid var(--glow2);border-radius:16px;padding:14px 16px;background:linear-gradient(150deg,#2a2615,var(--panel) 70%);display:grid;gap:10px}
+.endbox .et{font-size:22px}
+.endbox.big .et{font-size:30px}
+.endgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.endgrid>div{display:grid;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.thread{border-left:3px solid var(--tech);padding:4px 0 4px 10px;display:grid;gap:3px;font-size:13px;margin:4px 0}
+.thread .th-q{color:#ffcf99}
+.thread .th-a{color:var(--tech)}
+.tabs.n5{grid-template-columns:repeat(5,1fr)}
+.tabs.n5 button{padding:8px 2px;font-size:14px}
+.qa{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px;background:var(--panel2)}
+.qa.open{border-color:var(--yellow)}
+.qa textarea{min-height:44px}
+.qawall{display:grid;gap:8px}
+.qawall .qi{border-top:1px dashed var(--line);padding-top:6px;display:grid;gap:2px}
+.qawall .ans{font-size:14px}
+.askbtn{border-style:dashed}
+.retbox{border:1px dashed var(--line);border-radius:10px;padding:6px 10px}
+.retbox summary{cursor:pointer;font-size:13.5px;color:var(--muted)}
+.retbox[open]{display:grid;gap:8px}
+.crow{display:grid;gap:6px;border-bottom:1px dashed var(--line);padding:6px 0}
+.noticebar{border:2px solid var(--orange);background:#2a1a10;border-radius:12px;padding:8px 12px;display:grid;gap:2px}
+.noticebar b{color:var(--orange)}
+.warnbox{border:1px solid var(--orange);background:#2a1a10;border-radius:10px;padding:8px 10px;font-size:14px}
+.q.turnq{outline:2px solid var(--yellow);outline-offset:4px;border-radius:10px}
+.holdbar.run{border-color:var(--green)}
+.card.nd .ndgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14.5px}
+.card.nd .rk{display:inline-grid;place-items:center;min-width:28px;height:28px;border-radius:50%;background:var(--panel2);margin-right:4px}
+.card.nd .mv{display:flex;gap:6px}.card.nd .mv button{min-width:46px;min-height:42px;font-size:20px;padding:0}
+.settle{border:2px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.settle.ok{border-color:var(--green)}.settle.warn{border-color:var(--yellow)}.settle.bad{border-color:var(--red)}
+.scoregrid{display:grid;grid-template-columns:1fr auto;gap:2px 12px;border-top:1px dashed var(--line);padding-top:6px}
+.stepper.big button{min-width:52px;min-height:46px;font-size:22px}.stepper.big .num{font-size:22px;min-width:2ch;text-align:center}
+.topics{margin:0;padding-left:20px;display:grid;gap:6px}
+.demowrap{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:start;margin-bottom:12px}
+.demowrap .demo{padding:12px 14px;gap:8px}
+.demowrap .dm-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}
+.demowrap .dm-grid>.stack{gap:6px!important}
+@media (max-height:860px){.demowrap .demo b[style*="17px"]{font-size:15px!important}.demowrap .dm-row,.demowrap .dm-src{padding:4px 8px}.demowrap .dm-src .small{font-size:12px}.demowrap .src{font-size:12px}}
+.demowrap .dm-row,.demowrap .dm-src{padding:6px 10px;gap:3px}
+.demowrap .dm-row .small,.demowrap .dm-src .small{font-size:13px;line-height:1.35}
+.demowrap .dm-bar{height:10px}
+.demowrap .bal{margin:0}
+@media (max-width:1100px){.demowrap{grid-template-columns:1fr}}
+.side2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+@media (max-width:900px){.side2{grid-template-columns:1fr}}
+.trial .tr-row{display:grid;gap:3px;border-top:1px dashed var(--line);padding-top:6px}
+.trial .tr-bar{height:8px;border-radius:4px;background:#0d151b;overflow:hidden}.trial .tr-bar i{display:block;height:100%;background:var(--green)}
+.t83 td:nth-child(n+6):not(:last-child){min-width:56px;text-align:center}.t83 td:last-child{min-width:200px}.t83 td:nth-child(3){min-width:180px}
+.q83{display:grid;gap:12px}
+.q83-goal{font-size:17px;font-weight:700;border-left:4px solid var(--yellow);padding:6px 12px;background:#221f0f;border-radius:8px}
+.q83-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.q83-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px;background:#0d151b}
+.q83-card>b{font-size:22px}.q83-card.warnc{border-color:var(--orange)}
+.pqs{display:flex;flex-wrap:wrap;gap:4px}
+.pq{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12.5px;border:1px solid var(--line);white-space:nowrap}
+.pq.v0{color:var(--green);border-color:var(--green)}.pq.v1{color:var(--yellow);border-color:var(--yellow)}.pq.v2{color:var(--red);border-color:var(--red)}
+.q83-miss{border:2px solid var(--orange);border-radius:12px;padding:10px 14px;display:grid;gap:6px}
+.pql{margin:0;padding-left:0;list-style:none;display:grid;gap:6px}
+.hudhold{flex:1 1 320px;min-width:0}.hudhold:empty{display:block}.hudhold .holdbar{padding:4px 12px;border-radius:999px;flex-wrap:nowrap;gap:12px}.hudhold .holdbar>div:first-child{white-space:nowrap}.hudhold .holdbar .small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.hudhold .holdbar b{font-size:15px}
+.q83-legend{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:-6px}
+.pre83{display:grid;gap:4px}.pre83r{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.pre83x{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.pre83x input{width:260px;max-width:100%}.pre83c{display:inline-flex;gap:4px;align-items:center;cursor:pointer;white-space:nowrap}.pre83c input{width:auto;margin:0}.pre83o{display:inline-flex;gap:4px;align-items:center}.pre83.ro span{white-space:nowrap}
+.t83 tr.nofeed td{opacity:.95;background:rgba(255,90,90,.05)}
+.gtopics li{margin-bottom:10px}.gtbox{display:grid;gap:6px;margin-top:6px}.gtbox textarea{width:100%}.gtans{margin-top:6px;border-left:3px solid var(--green);padding:4px 10px;display:grid;gap:4px;justify-items:start;background:#0d151b;border-radius:6px}
+
+/* ===== D2 專用 ===== */
+.tabs.n4{grid-template-columns:repeat(4,1fr)}
+.tlrow{display:grid;grid-template-columns:12em minmax(0,1fr);gap:8px;align-items:center}
+.tlrow>.small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl .part{background:var(--yellow);opacity:.85}
+.lg{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 3px 0 8px;vertical-align:-1px}
+.lg.lit{background:var(--glow2)}.lg.part{background:var(--yellow);opacity:.85}.lg.off{background:var(--red)}
+.light.idle .b2{background:#26343e;box-shadow:none}.light.idle{opacity:.7}
+.rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.rc{border:1px solid var(--line);border-radius:10px;padding:7px 9px;background:#0d151b;display:grid;gap:3px;align-content:start}
+.rc.locked{opacity:.5}.rc.used{border-color:var(--green)}.rc.wait{border-color:var(--yellow)}.rc.stuck{border-color:var(--red);background:#2a1013}
+.netsvg{width:100%;height:auto;background:#0d151b;border:1px solid var(--line);border-radius:12px}
+.tgrid{display:grid;gap:6px;margin-top:6px}
+.tq{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;border-top:1px dashed var(--line);padding-top:6px}
+.tq.done{opacity:.75}
+.dimrow{opacity:.5}
+.dash{min-width:680px}
+.d1card .endgrid>div{background:#0d151b}
+.toast{display:none}
+.stack>.card,.stack>.scard{min-width:0}
+.scard header .small{line-height:1.7}
+.field select,.field input,.field textarea{max-width:100%}
+.pill.sel,button.sel{background:var(--fg);color:var(--night);border-color:var(--fg)}
+.wall .console{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+@media (max-width:700px){.tlrow{grid-template-columns:7em minmax(0,1fr)}.ticks{margin-left:0!important}}
+
+.ndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.nd{border:1px solid var(--line);border-left:6px solid var(--line);border-radius:12px;padding:10px 12px;background:#0d151b;display:grid;gap:6px;align-content:start;min-width:0}
+.nd.ok{border-left-color:var(--green)}.nd.soon{border-left-color:var(--orange)}.nd.part{border-left-color:var(--yellow)}.nd.dark{border-left-color:var(--red);background:#1f1013}.nd.idle{opacity:.85}
+.nstat{font-size:12.5px;font-weight:900;border-radius:999px;padding:1px 9px;border:1px solid currentColor;white-space:nowrap}
+.nstat.ok{color:var(--green)}.nstat.soon{color:var(--orange)}.nstat.part{color:var(--yellow)}.nstat.dark{color:var(--red)}.nstat.idle{color:var(--dim)}
+.nbar{height:12px;border-radius:6px;background:#26343e;overflow:hidden}.nbar i{display:block;height:100%}
+.nline{font-size:14.5px;line-height:1.45}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal-root"></div>
+<script>
+/* ============================================================
+   《城市能源綠洲演習手冊》第十一版（1108v11）第二階段 D2：多點串聯社區互助
+   推演時間：第一日 23:30 → 第二日 17:30（斷電後第 6–24 小時）。t=0 即 23:30。
+   接續 D1 最終結果：示範門市剩餘電量、承諾給社區的維生負載、技術判定與授權基礎。
+   ============================================================ */
+const GROUPS = {
+  soc:  { name:"社會組", cls:"g-soc",  color:"var(--soc)",  role:"里長・社福・宗教團體・店長", intro:"你們最接近居民：決定以電易物的規則、維生用電專區，並畫出社區互助網。" },
+  tech: { name:"技術組", cls:"g-tech", color:"var(--tech)", role:"門市連結・居民電源・基地台", intro:"你們示範怎麼把居民的電、門市的餘電接起來、送出去，並說清楚需要什麼條件。" },
+  gov:  { name:"治理組", cls:"g-gov",  color:"var(--gov)",  role:"需求提出・秩序・授權", intro:"這一階段你們是需求提出方：把名冊與求援帶進來，並回應秩序、授權與責任。" },
+};
+const GKEYS = ["soc","tech","gov"];
+const START_MIN = 23*60+30;          // t=0 → 第一日 23:30
+const T_SUN = 390, T_OIL = 360, T_END = 1080;   // 06:00 日出、05:30 醫院油箱見底、17:30 結束
+const SEGS = [
+  { name:"情境引導",            real:5,  s0:0,   s1:0,    live:"23:30" },
+  { name:"狀況卡 2-A",   real:30, s0:0,   s1:390,  live:"23:30–06:00" },
+  { name:"狀況卡 2-B",  real:30, s0:390, s1:750,  live:"06:00–12:00" },
+  { name:"核心議題",            real:25, s0:750, s1:1080, live:"12:00–17:30" },
+  { name:"成果展示",            real:5,  s0:1080,s1:1080, live:"17:30" },
+];
+const STORE_NAMES = ["前金示範店","前金大型店（三套儲能）","前金 C 店","前金 D 店","新興 A 店","苓雅 A 店","前金 E 店","新興 B 店","前金 F 店","苓雅 B 店"];
+const LINK_N = 5;                    // 控制組宣布：先連結 5 家
+
+/* 推演設定值（手冊未給的數字，標示為待研究團隊確認；控制組可於「參數」修改） */
+const CFG_DEF = {
+  cap:13.5, bigCap:40.5, t1Kw:2.0, pvKw:5, pvKwBig:10,
+  hospKw:12, careKw:3, shelKw:4, cellKw:2.5,
+  h1:18, h2:30, h3:25, kwH12:0.23, kwH3:0.12,
+  campEach:1.5, motoN:30, motoEach:1.5, genKw:15, genHrs:8, extKwh:200,
+};
+const CFG_LABEL = {
+  cap:["一般門市儲能（度）","手冊：約 13.5 度，待確認"], bigCap:["大型門市儲能（度）","手冊：三套約 40 度"], t1Kw:["門市一級負載（kW）","手冊：約 1.7–2.2 kW"],
+  pvKw:["一般門市光電尖峰（kW）","推演假設，待確認"], pvKwBig:["大型門市光電尖峰（kW）","推演假設"],
+  hospKw:["大同醫院需外援的關鍵負載（kW）","推演假設"], careKw:["長照機構（kW）","推演假設"], shelKw:["收容處所（kW）","推演假設"], cellKw:["基地台（kW）","手冊：2–3 kW"],
+  h1:["居家維生：前金已知名單（人）","D1 需求 N5＋N6"], h2:["居家維生：新興、苓雅名冊內，需外援（人）","三區約 165 人，推演簡化"], h3:["居家維生：名冊外（人）","睡眠呼吸機、腹膜透析等"],
+  kwH12:["名冊內每人平均（kW）","製氧機六成、呼吸器三成（附錄六）"], kwH3:["名冊外每人平均（kW）","夜間設備為主"],
+  campEach:["露營電源每台（度）","手冊：1–2 度"], motoN:["電動機車電池（顆）","手冊：約 30 顆"], motoEach:["機車電池每顆（度）","手冊：1.3–1.7 度"],
+  genKw:["發電機每台（kW）","推演假設"], genHrs:["發電機燃料時數（小時）","推演假設"], extKwh:["外縣市支援電量合計（度）","手冊：數台電動車＋數十顆換電電池"],
+};
+
+/* 手冊附錄七：本階段資源卡 R2-1～R2-12 */
+const RCARDS = [
+  { id:"R2-1",  name:"三區已改造門市",       qty:"5–10 家，每家約 13.5 度（含 1 家三套約 40 度）", lead:"立即（各店自用）", cond:"連結前各自孤島運轉；門市間互送須拉線或以電池搬運", auth:"全家", pool:"store" },
+  { id:"R2-2",  name:"居民露營電源",         qty:"約 20 台，每台 1–2 度", lead:"約 1 小時", cond:"須居民同意；須安全檢查", auth:"居民", pool:"camp" },
+  { id:"R2-3",  name:"居民電動機車電池",     qty:"約 30 顆，每顆約 1.3–1.7 度", lead:"約 1 小時", cond:"須轉接設備", auth:"居民", pool:"moto" },
+  { id:"R2-4",  name:"居民電動車",           qty:"3–5 台，每台可用 30–60 度", lead:"約 1 小時", cond:"限 V2L；建議保留 20%–30% 電量", auth:"車主", pool:"ev" },
+  { id:"R2-5",  name:"宗教團體場地與名單",   qty:"1–2 處", lead:"數小時", cond:"名單使用涉及個資", auth:"宗教團體", pool:"info" },
+  { id:"R2-6",  name:"區公所開口契約發電機", qty:"1–2 台（柴油）", lead:"6–12 小時", cond:"受柴油優先順序限制", auth:"區公所", pool:"gen" },
+  { id:"R2-7",  name:"里服務關懷站",         qty:"每里 1 站、3 人輪值", lead:"停電逾 24 小時", cond:"開設時間原則 8 時至 20 時", auth:"民政局／區公所", pool:"info", unlockT:1080 },
+  { id:"R2-8",  name:"避難收容處所",         qty:"高雄女中、前金國中、建國國小等", lead:"數小時", cond:"須有人開門與操作設備", auth:"教育局／區公所", pool:"info" },
+  { id:"R2-9",  name:"移動通訊車",           qty:"1–2 輛", lead:"停電後數小時", cond:"涵蓋範圍有限", auth:"電信業者／經發局", pool:"info" },
+  { id:"R2-10", name:"基地台救援",           qty:"1 座，需 2–3 kW", lead:"約 2 小時", cond:"夜間須持續供電", auth:"電信業者", pool:"cell" },
+  { id:"R2-11", name:"小型聚合商儀表板（新增）", qty:"連結 5 家門市的即時負載與餘電", lead:"本階段後半段解鎖", cond:"須通訊恢復；平台本身可能成為攻擊目標", auth:"奇異果新能源／全家", pool:"dash" },
+  { id:"R2-12", name:"外縣市支援電動車與換電電池（新增）", qty:"數台電動車、數十顆換電電池", lead:"日出後", cond:"須道路通行與調派；接入量受孤島容量上限限制", auth:"車隊業者／換電業者", pool:"ext" },
+];
+
+/* 抽籤（控制組）：場景變數 */
+const DRAWS = [
+  { id:"stores", name:"三區已改造門市（控制組釋放 5–10 家）", short:"門市家數", def:1, opts:[5,6,7,8,9,10].map(n=>({ l:n+" 家", v:n })) },
+  { id:"ev",   name:"居民電動車（R2-4）", short:"居民電動車", def:1, opts:[ { l:"3 台・每台 30 度", n:3, kwh:30 }, { l:"4 台・每台 45 度", n:4, kwh:45 }, { l:"5 台・每台 60 度", n:5, kwh:60 } ] },
+  { id:"camp", name:"居民露營電源（R2-2）", short:"露營電源", def:1, opts:[ { l:"16 台", n:16 }, { l:"20 台", n:20 }, { l:"24 台", n:24 } ] },
+  { id:"wx",   name:"明天天氣（光電回充）", short:"天氣", def:1, opts:[ { l:"晴", f:1 }, { l:"多雲", f:.6 }, { l:"陰雨", f:.25 } ] },
+  { id:"oil",  name:"大同醫院柴油補給（2-B 延誤）", short:"柴油補給", def:1, opts:[ { l:"09:00 補到（t+9.5 小時）", at:570 }, { l:"13:00 補到", at:810 }, { l:"17:30 前補不到", at:1200 } ] },
+  { id:"gen",  name:"區公所開口契約發電機（R2-6）", short:"發電機", def:1, opts:[ { l:"1 台・6 小時後到", n:1, at:360 }, { l:"2 台・9 小時後到", n:2, at:540 }, { l:"2 台・12 小時後到", n:2, at:720 } ] },
+  { id:"ext",  name:"外縣市支援抵達（R2-12，日出後）", short:"外縣市支援", def:1, opts:[ { l:"08:00 抵達", at:510 }, { l:"10:00 抵達", at:630 }, { l:"12:00 抵達", at:750 } ] },
+];
+
+/* 技術做法（任務）：來源、方式、限制 */
+const METHODS = {
+  v2l:  { name:"V2L 直供（車開到現場）", lead:30, gap:60, loss:.05, cap:60, src:["ev","ext"], note:"電動車開到需求點直接供電；限 V2L，須保留回程電量" },
+  batt: { name:"電池搬運（人力／機車接力）", lead:60, gap:60, loss:.15, cap:8, src:["camp","moto","ev","ext","store"], note:"每趟約 5 顆電池；需要人力與轉接設備" },
+  van:  { name:"車輛載運移動電池", lead:90, gap:90, loss:.10, cap:40, src:["ext","ev","store","gen"], note:"貨車或公車載運；一趟較多但較慢" },
+  wire: { name:"拉線（低壓跨接）", lead:45, gap:0, loss:.05, cap:30, src:["store"], note:"門市互送：須電工、轉換開關隔離與台電同意；涉《電業法》供電限制" },
+  gen:  { name:"發電機就地供電", lead:45, gap:0, loss:0, cap:120, src:["gen"], note:"柴油發電機運到需求點；受柴油優先順序限制" },
+};
+const SRC_NAME = { camp:"居民露營電源（R2-2）", moto:"居民電動機車電池（R2-3）", ev:"居民電動車（R2-4）", gen:"區公所發電機（R2-6）", ext:"外縣市支援電動車與換電電池（R2-12）" };
+const SAFE = ["轉換開關隔離","專人看守","電工在場","保留回程電量","防水接地","事前安全檢查"];
+const RULE = ["規定允許","規定不明","規定不允許"];
+const LAW = ["法規允許","法規不明","法規不允許"];
+const AGREE = ["車主","居民","換電業者","車隊業者","區公所","全家總部","市府","台電","電信業者","宗教團體"];
+const VERDICTS = ["可行","有條件可行","不可行"];
+const STUCK = ["法規","設備","通訊","授權","人力"];
+const DELIVER = [ { v:"透過門市衛星", note:"立即送達（橙燈：衛星仍可用）", d:0 }, { v:"派人送書面", note:"約 1 小時", d:60 }, { v:"先做再說，事後追認", note:"立即，但記為授權缺口", d:0 } ];
+const LIAB = ["店長","全家總部","車主／業者","里長","區公所","市府","不授權"];
+
+const O = a => a.map(x=>[x,x]);
+const OUTREACH = { "里長與里幹事逐戶":.15, "教會／宮廟場地與名單":.10, "廣播車／里廣播":.05, "同鄉群組與多語海報":.05 };
+
+/* 狀況卡與備用卡：每題以 fields 描述表單（t: sel / chips / text / area） */
+const SCARDS = [
+  { id:"2A", kind:"card", seg:1, title:"狀況卡 2-A", sub:"門市電快用完，居民手上卻有電", time:"23:30",
+    story:"午夜前後，示範門市的儲能快見底，再過不到一小時就會全黑。\n附近透天厝的居民有露營電源、電動機車與電動車，還有電，但家裡停水、缺乾糧。\n有人問：「我拿電來換水和便當，可以嗎？」",
+    law:"以電易物若被認定為「售電」，可能涉及《電業法》第 69 條（自用發電設備電能僅得售予公用售電業或輸配電業）與第 72 條（未取得執照經營電業之罰則）；選項 C（無償互助）是否就沒有這個問題，也可以討論。",
+    qs:[
+      { id:"2A-1", g:"soc", text:"主答：以電易物要採哪一種規則？請說明由誰登記、誰監督、門市損失誰補。", fields:[
+          { k:"rule", t:"sel", l:"規則", req:1, o:[["A","A 點數制：用離線收銀機登記，電量折抵物資"],["B","B 固定兌換：一度電換固定數量的水與乾糧，由里長公告"],["C","C 無償互助：不交換，依需求分配"]] },
+          { k:"reg", t:"sel", l:"誰登記", req:1, o:O(["店長／店員","里幹事","里長","志工／巡守隊","宗教團體"]) },
+          { k:"mon", t:"sel", l:"誰監督", req:1, o:O(["里長","區公所／里幹事","警察","居民代表","宗教團體"]) },
+          { k:"comp", t:"sel", l:"門市損失誰補", req:1, o:O(["全家總部","市府（事後補償）","社區互助基金","不補償（自願）"]) },
+          { k:"outreach", t:"chips", l:"怎麼找到並動員居民（可複選）", o:Object.keys(OUTREACH) },
+          { k:"ex", t:"text", l:"兌換方式（例：1 度電換 2 瓶水＋1 個便當）", ph:"寫下要公告的一句話" } ] },
+      { id:"2A-2", g:"tech", text:"示範：居民的露營電源、電動機車電池與電動車，能否安全接入門市？哪一種最可行、需要什麼設備？", hint:"請到「任務」分頁，提出至少一項接入方式（例如：電動車 V2L 供電給長照機構）。", task:true },
+      { id:"2A-3", g:"gov", text:"回應：針對社會組決定的規則，你們怎麼看？是否構成「售電」？出事由誰負責？", fields:[
+          { k:"sell", t:"sel", l:"你們的立場", req:1, o:[["視為售電，須取得許可或豁免","視為售電，須取得許可或豁免"],["限定無償互助（C）才不涉售電","限定無償互助（C）才不涉售電"],["暫不處理，事後認定","暫不處理，事後認定"]] },
+          { k:"liab", t:"sel", l:"居民設備接入出事，誰負責", req:1, o:O(LIAB) },
+          { k:"note", t:"text", l:"補充", ph:"依據哪一份文件？沒有規定請直接寫「規定不明」" } ] },
+    ] },
+  { id:"2B", kind:"card", seg:2, title:"狀況卡 2-B", sub:"插座黑市與被拔掉的製氧機", time:"06:00",
+    story:"早上，門口有人霸占公用插座，向排隊的人收錢：「充 10% 電五百元」。更有人拔掉一位獨居長者製氧機的插頭，改插自己的手機。坐輪椅的民眾被擠在外面。\n同時，市立大同醫院通知：柴油補給延誤，需要外部電力支援部分關鍵負載。\n另外，控制組宣布：三區已有五家門市完成連結，聚合商的儀表板開始看得見各店的剩餘電量。",
+    law:"名冊若含病歷、醫療資訊，屬《個人資料保護法》第 6 條特種個資，原則上不得利用；一般資料可依同法第 16 條（公務機關）但書第 3 款「為免除當事人之生命、身體、自由或財產上之危險」作特定目的外利用。《高雄市地區災害防救計畫》規定社會局提供弱勢名冊，但未規定能否提供給民間據點。",
+    qs:[
+      { id:"2B-1", g:"gov", text:"主答：現場秩序由誰維持？警察、區公所、里服務關懷站與門市之間如何分工？", fields:[
+          { k:"order", t:"sel", l:"現場秩序（霸占插座、收費、推擠）由誰維持", req:1, o:O(["警察","區公所","里服務關懷站（尚未開設）","門市店員","里長／巡守隊"]) },
+          { k:"prio", t:"sel", l:"維生器材使用者的優先通道由誰把關", req:1, o:O(["門市店員","里長／巡守隊","區公所","警察"]) },
+          { k:"when", t:"sel", l:"公權力何時介入", req:1, o:O(["立即派員進駐","出現霸占插座收費時","出現肢體衝突時","由里長請求才介入"]) },
+          { k:"night", t:"sel", l:"20:00 後關懷站關門，夜間由誰接手", req:1, o:O(["門市＋巡守隊","宗教團體據點","關懷站延長開放","尚未安排"]) } ] },
+      { id:"2B-2", g:"soc", text:"主答：如何設立「維生用電專區」？區公所的維生器材使用者名冊能否提供給門市使用？", fields:[
+          { k:"zone", t:"sel", l:"專區設在哪", req:1, o:O(["門市門口專區（有專人）","門市店內收銀台旁","里活動中心／教會","不設專區"]) },
+          { k:"roster", t:"sel", l:"名冊要提供到什麼程度（社會組的主張）", req:1, o:O(["不提供，僅以人數呈現","提供給里長與關懷站（最小揭露）","提供給門市（含姓名地址）"]) },
+          { k:"note", t:"text", l:"名單由誰保管、用完怎麼處理", ph:"例如：里長保管，事後銷毀" } ] },
+      { id:"2B-3", g:"tech", text:"示範：五家門市連結後，請以聚合儀表板示範各店餘電如何調度；能否支援市立大同醫院的部分關鍵負載？能支援多少、多久？", hint:"請到「儀表板」分頁查看各店餘電，再到「任務」提出支援大同醫院的做法。", task:true },
+    ] },
+  { id:"2C", kind:"spare", title:"備用卡 2-C", sub:"借出去的車，開不走了", suggest:"15:00",
+    story:"下午 3 點，一位居民把自家電動車開到長照機構門口，用 V2L 幫製氧機與冷藏櫃供電。\n其後他的母親在家中跌倒需要送醫，發現車子電量只剩 5%，開不到醫院。「我是來幫忙的，現在誰要負責？」\n消息在社區群組傳開，原本答應出借的另外三戶居民，紛紛表示要把車開回家。",
+    law:"若改由應變中心指揮官依《災害防救法》第 30 條第 1 項第 5 款徵用車輛，則依同法第 33 條給予補償。出借與徵用的差別，在於自願與強制、補償與責任歸屬。",
+    qs:[
+      { id:"2C-1", g:"soc", text:"主答：居民出借的設備出了問題，由誰向他們交代？怎麼重建信任？", fields:[
+          { k:"how", t:"sel", l:"做法", req:1, o:[["A","A 當面道歉並設補償機制（互助基金）"],["B","B 改由應變中心徵用並依法補償"],["C","C 請車主自行負責"]] },
+          { k:"note", t:"text", l:"怎麼讓其他車主願意繼續支援", ph:"一句話" } ] },
+      { id:"2C-2", g:"gov", text:"主答：出借設備所造成的損失與延誤能否補償？徵用與出借有什麼差別？", fields:[
+          { k:"comp", t:"sel", l:"你們的做法", req:1, o:O(["出借：由互助基金補償","徵用：依災防法第 33 條補償","不補償"]) },
+          { k:"note", t:"text", l:"說明", ph:"差別與依據" } ] },
+      { id:"2C-3", g:"tech", text:"回應：電動車對外供電時，是否應預先設定保留電量？由誰設定、誰檢查？", fields:[
+          { k:"reserve", t:"sel", l:"保留電量", req:1, o:[["10","10%"],["20","20%"],["30","30%"]] },
+          { k:"who", t:"sel", l:"誰設定、誰檢查", req:1, o:O(["技術組設定、門市員工檢查","車主自行設定","電工現場檢查"]) } ] },
+    ] },
+  { id:"2D", kind:"spare", title:"備用卡 2-D", sub:"基地台還是黑的", suggest:"隨時",
+    story:"附近一座基地台設備完好，只是沒電。若有 2 至 3 kW 即可救回，覆蓋三個里與一家長照機構。",
+    qs:[
+      { id:"2D-1", g:"tech", text:"主答：要不要救？用哪一種電、撐多久、晚上怎麼辦？", fields:[
+          { k:"rescue", t:"sel", l:"要不要救", req:1, o:[["救","救：提出供電任務（目的地選「基地台」）"],["不救","不救：電力優先留給維生負載"]] },
+          { k:"night", t:"sel", l:"夜間怎麼辦", req:1, o:O(["持續供電到市電恢復","白天光電、夜間換電池","只供白天"]) } ] },
+    ] },
+  { id:"2E", kind:"spare", title:"備用卡 2-E", sub:"社會局名冊與收容處所求援", suggest:"10:00",
+    story:"上午 10 點，市府應變中心透過衛星電話聯繫區公所：社會局名冊顯示三區有數十位居家使用呼吸器、製氧機的身心障礙者，部分已失聯；高雄女中避難收容處所的發電機故障，收容的長者需要充電與冷藏藥品。",
+    law:"《高雄市地區災害防救計畫》要求社會局事先掌握居家使用維生器材身心障礙者名冊，用途是優先救援與疏散；名冊含醫療資訊者屬特種個資（個資法第 6 條）。",
+    qs:[
+      { id:"2E-1", g:"gov", text:"提出：作為需求提出方，市府要向門市網絡提出什麼需求？名冊要提供到什麼程度？", fields:[
+          { k:"req", t:"chips", l:"提出的需求（可複選）", o:["大同醫院關鍵負載支援","高雄女中收容處所充電與冷藏","失聯維生器材者確認","長照機構供電"] },
+          { k:"scope", t:"sel", l:"名冊提供範圍", req:1, o:O(["不提供（僅以人數呈現）","最小揭露給里長與關懷站","提供給門市使用"]) } ] },
+      { id:"2E-2", g:"tech", text:"示範：已連結的門市能優先支援哪幾處？如何在儀表板上排序？", fields:[
+          { k:"order", t:"area", l:"優先順序與理由", ph:"例如：1 大同醫院 2 收容處所 3 長照機構" } ] },
+      { id:"2E-3", g:"soc", text:"回應：名冊上失聯的人，由誰上門確認？", fields:[
+          { k:"who", t:"sel", l:"由誰上門", req:1, o:O(["里長與巡守隊","宗教團體志工","社福機構","無人安排"]) },
+          { k:"note", t:"text", l:"補充", ph:"" } ] },
+    ] },
+  { id:"2F", kind:"spare", title:"備用卡 2-F", sub:"停水了", suggest:"隨時",
+    story:"高樓層住戶的加壓馬達早已停擺；依地區災害防救計畫，停電致停水逾 24 小時後，才由水車於里內 3 至 5 個定點供水。門市的瓶裝水、飲水機與熱水，成為排隊的焦點。",
+    qs:[
+      { id:"2F-1", g:"soc", text:"主答：水與電一起分配時，優先順序怎麼排？", fields:[
+          { k:"order", t:"sel", l:"優先順序", req:1, o:O(["先水後電","先電後水","同時配給（定點）"]) },
+          { k:"note", t:"text", l:"理由", ph:"" } ] },
+      { id:"2F-2", g:"tech", text:"示範：飲水機與熱水要不要開？會吃掉多少電？", fields:[
+          { k:"water", t:"sel", l:"決定", req:1, o:[["開","開飲水機與熱水（每店約多 0.8 kW）"],["只開飲水機","只開飲水機，不開熱水"],["不開","不開"]] } ] },
+    ] },
+  { id:"CORE", kind:"card", seg:3, title:"核心議題", sub:"第 24 小時：畫出第二階段推演：多點串聯社區互助", time:"12:00",
+    story:"請畫出互助網：門市、里服務關懷站、醫院、宗教團體、居民、基地台之間，誰提供什麼、誰需要什麼、電從哪裡來、怎麼聯絡、誰決定。\n畫完後請檢查：哪一種人在這張網上找不到？如果停電不是三天而是三週，哪一個節點最先撐不住？",
+    qs:[
+      { id:"C-1", g:"tech", text:"先由技術組以儀表板說明已連結門市的電力分布（5 分鐘）。", fields:[
+          { k:"sum", t:"area", l:"電力分布重點", ph:"哪幾家有餘電、哪幾家撐不住、外部電源還剩多少" } ] },
+      { id:"C-2", g:"soc", text:"再由社會組畫出互助網（10 分鐘）：請到「互助網」分頁。", hint:"到「互助網」分頁連線，並完成四類人檢查與三週題。", net:true },
+      { id:"C-3", g:"gov", text:"最後由治理組、技術組補充與交叉提問（10 分鐘）。", fields:[
+          { k:"gap", t:"area", l:"互助網還缺什麼制度條件", ph:"例如：維生器材名冊在停電時能否提供民間據點" } ] },
+    ] },
+];
+const QS = SCARDS.flatMap(sc=>sc.qs.map(q=>({ ...q, card:sc.id })));
+const QMAP = Object.fromEntries(QS.map(q=>[q.id,q]));
+const CLASHES = [
+  "技術組 → 社會組：居民的露營電源接進門市，誰檢查安全？若發生起火，責任算誰的？",
+  "治理組 → 社會組：區公所的維生器材名冊給不給門市？給了之後，名冊外的人怎麼辦？",
+  "社會組 → 技術組：門市之間互送電力，是要拉線，還是只能用車或電池搬運？一趟能送多少？",
+];
+const EVENTS = [
+  { t:0,   text:"情勢燈號橙燈固定：攻擊仍持續，台電搶修的饋線復電後再度跳脫" },
+  { t:30,  title:"23:00 的消息", text:"中央宣布柴油優先供應醫療、軍方與關鍵設施。" },
+  { t:360, title:"醫院油箱見底", text:"市立大同醫院的日用油箱見底，等待補油。" },
+  { t:390, title:"天亮了", text:"日出，門市屋頂光電開始回充；陰天會大幅下降。" },
+  { t:1080,title:"停電滿 24 小時", text:"區公所陸續開設里服務關懷站，原則 8:00–20:00。" },
+];
+/* 四類容易被遺漏的人（手冊第九章背景說明（四）） */
+const MISSED = [
+  { k:"cant", name:"走不出家門的人", ex:"無電梯老公寓高樓層、行動不便或依賴製氧機的長者" },
+  { k:"nomsg", name:"收不到訊息的人", ex:"沒有手機、不諳中文的移工與新住民、聽障與視障者、只看紙本的長者" },
+  { k:"nolist", name:"不在名單上的人", ex:"戶籍與住處不一致、使用睡眠呼吸機或腹膜透析機等未列入官方清單設備的人、獨居者" },
+  { k:"out", name:"被排斥在外的人", ex:"街友、被指為不是本地人的外籍人士" },
+];
+const MEASURES = [
+  { k:"visit", t:"有人主動逐戶探視，而不是等人上門" },
+  { k:"noid", t:"取得協助時不需出示身分或戶籍證明" },
+  { k:"lang", t:"對外訊息有多語、圖示或專人當面轉達" },
+  { k:"list", t:"名單由誰保管、誰可查閱、用完如何處理，已有規則" },
+  { k:"ask",  t:"安排涉及特定住戶時，先詢問當事人或家屬" },
+  { k:"rumor",t:"謠言出現前，已備妥回應說法與發布人選" },
+];
+const NET_WHAT = ["電力","物資（水、乾糧）","資訊","人力"];
+const NET_CONTACT = ["面對面／逐戶","無線電／對講機","手機（訊號有限）","門市衛星","紙本公告／廣播車","同鄉群組"];
+const NET_DECIDER = ["里長","區公所","治理組（市府）","店長","宗教團體","共同決定"];
+
+/* ===== D1 引擎（自《城市能源綠洲演習 D1》原樣抽出，唯讀重播；simNow 固定在 23:30） ===== */
+function makeD1Engine(S){
+const simNow = () => 360, nowM = () => 360;
+const fmt1 = n => (Math.round(n*10)/10).toFixed(1);
+const GROUPS = {
+  soc:  { name:"社會組", cls:"g-soc",  color:"var(--soc)",  role:"店長與里長", intro:"你們是店長與里長：決定開什麼、電給誰、怎麼找到需要的人。", prefix:"S" },
+  tech: { name:"技術組", cls:"g-tech", color:"var(--tech)", role:"電與通訊", intro:"你們最懂電與通訊：提出做法，說清楚要什麼條件、規則允不允許。", prefix:"T" },
+  gov:  { name:"治理組", cls:"g-gov",  color:"var(--gov)",  role:"授權與責任", intro:"你們決定誰授權、出事誰負責。你們沒點頭，事情就做不下去。", prefix:"G" },
+};
+const GKEYS = ["soc","tech","gov"];
+const START_HHMM = 17*60+30, SUNRISE = 750, COMM_RESTORE = 210;
+const TIERS = [
+  { t:1, name:"一級", sub:"最後才關", kw:2.0,  devs:"收銀・網路・緊急照明・衛星・藥品冰箱・高價冷凍櫃・AED" },
+  { t:2, name:"二級", sub:"有餘電才開", kw:2.5, devs:"手機充電區・飲水機・食品冷藏櫃 1～2 台" },
+  { t:3, name:"三級", sub:"斷電即關", kw:10.5, devs:"空調・招牌・咖啡機・微波爐・冰淇淋機・冷凍櫃" },
+];
+const LOADS = {
+  oxygen:  { name:"製氧機", unit:"台", kw:0.45, scope:"插座供電", risk:1 },
+  cpap:    { name:"呼吸器", unit:"台", kw:0.075, scope:"插座供電", risk:1 },
+  insulin: { name:"胰島素冷藏", unit:"份", kw:0.175/24, scope:"冰箱冷藏", risk:2 },
+  fridge:  { name:"疫苗冰箱", unit:"台", kw:0.75/24, scope:"插座供電", risk:3 },
+  phones:  { name:"手機充電", unit:"支／時", kw:0.0175, scope:"插座供電", risk:4 },
+  freezer: { name:"冷凍櫃", unit:"台", kw:0.8, scope:"插座供電", risk:5 },
+};
+/* 手冊狀況卡 1-B 與附錄六的需求（20:00 起） */
+const NEEDS = [
+  { id:"N1", svc:"人次／時", eq:"手機充電插座", urg:null, urgWhy:"", kind:"phones",  qty:13, who:"門口排隊民眾", title:"排隊的人要充手機、報平安", src:"表 3-1；圖 8-1：20 個插座，每小時最多約 13 支", order:1 },
+  { id:"N2", svc:"人", eq:"製氧機插座", urg:30, urgWhy:"隨身電池只剩約 30 分鐘", kind:"oxygen",  qty:1,  who:"走進門市的家屬", title:"女兒推著使用製氧機的父親", src:"狀況卡 1-B", order:2 },
+  { id:"N3", svc:"人", eq:"冰箱冷藏（胰島素）", urg:180, urgWhy:"保冷劑約撐 3 小時", kind:"insulin", qty:12, who:"走進門市的家屬", title:"十幾位家屬帶著需冷藏的胰島素", src:"狀況卡 1-B（以 12 個冷藏盒計）", order:3 },
+  { id:"N4", svc:"間診所", eq:"疫苗冰箱插座", urg:120, urgWhy:"疫苗冰箱斷電約 2 小時會超溫", kind:"fridge",  qty:1,  who:"附近診所", title:"附近診所借電冷藏疫苗", src:"狀況卡 1-B", order:4, roster:true },
+  { id:"N5", svc:"戶", eq:"居家製氧機插座", urg:120, urgWhy:"製氧機備用電池約 2 小時", kind:"oxygen",  qty:12, who:"居家", title:"前金區居家製氧機使用者（走不出家門）", src:"附錄六：居家維生器材使用者約 20 人，約六成用製氧機", order:5, home:true, roster:true },
+  { id:"N7", svc:"間鄰店", eq:"冷凍櫃（鄰店商品）", urg:120, urgWhy:"冷凍櫃溫度上升，約 2 小時融化", kind:"freezer", qty:1, who:"隔壁門市", title:"鄰店上萬元冰淇淋要寄放冷凍", src:"備用卡 1-E", order:7 },
+  { id:"N6", svc:"戶", eq:"居家呼吸器插座", urg:240, urgWhy:"呼吸器備用電池約 4 小時", kind:"cpap",    qty:6,  who:"居家", title:"前金區居家呼吸器使用者（走不出家門）", src:"附錄六：約三成用呼吸器", order:6, home:true, roster:true },
+];
+/* 外部電源種類（組合卡用） */
+const SRC_TYPES = {
+  evdealer:{ name:"電動車行展示車", color:"#3fd08f", equip:"V2L 放電槍、延長線", unit:"台", lead:30, capPer:3, lo:20, hi:35, agree:"車行", note:"每台 V2L 約 3 kW；要車行同意、保留回程電量" },
+  swap:    { name:"換電站", color:"#56d0e4", equip:"電池交換櫃、放電模組", unit:"站", lead:60, lo:30, hi:50, agree:"換電業者", note:"要業者後台開通；放電損耗約二至三成" },
+  mobile:  { name:"商用移動式儲能", color:"#b9a2ff", equip:"移動式儲能櫃＋運輸車", unit:"台", lead:120, lo:50, hi:100, agree:"設備持有單位", note:"要運送與專人操作" },
+  bus:     { name:"電動公車電池", color:"#7fc4ff", equip:"電動公車 V2X 放電設備", unit:"輛", lead:90, capPer:10, lo:80, hi:150, agree:"公車業者", note:"公車開到店前放電；要業者與駕駛配合" },
+  home:    { name:"家用儲能", color:"#ffd27f", equip:"家用儲能電池、延長線", unit:"戶", lead:60, capPer:1.5, lo:5, hi:13, agree:"住戶", note:"附近住戶自願出借；每戶約 1.5 kW" },
+  fuel:    { name:"燃料電池", color:"#ff9d7a", equip:"燃料電池發電機、氫氣瓶", unit:"台", lead:60, capPer:5, lo:20, hi:40, agree:"設備持有單位", note:"約 5 kW；要通風與防爆距離" },
+};
+const COMBOS = [
+  { l:"組合卡 A：電動車行 2 台＋換電站・共 100 度", items:[ {k:"evdealer",n:2,kwh:60}, {k:"swap",n:1,kwh:40} ] },
+  { l:"組合卡 B：電動公車 1 輛＋家用儲能 3 戶・共 150 度", items:[ {k:"bus",n:1,kwh:120}, {k:"home",n:3,kwh:30} ] },
+  { l:"組合卡 C：商用移動式儲能＋燃料電池・共 110 度", items:[ {k:"mobile",n:1,kwh:80}, {k:"fuel",n:1,kwh:30} ] },
+  { l:"組合卡 D：電動車行 1 台＋家用儲能 2 戶＋燃料電池・共 80 度", items:[ {k:"evdealer",n:1,kwh:30}, {k:"home",n:2,kwh:20}, {k:"fuel",n:1,kwh:30} ] },
+  { l:"組合卡 E：換電站＋商用移動式儲能＋電動公車・共 185 度", items:[ {k:"swap",n:1,kwh:35}, {k:"mobile",n:1,kwh:50}, {k:"bus",n:1,kwh:100} ] },
+  { l:"組合卡 F：家用儲能 3 戶＋電動車行 1 台・共 50 度", items:[ {k:"home",n:3,kwh:30}, {k:"evdealer",n:1,kwh:20} ] },
+];
+const EV_KW = 3, LINK_PENALTY = 30, ATTACK_OUTAGE = 60;
+
+const DRAWS = [
+  { id:"batt", side:"sup", name:"停電當下的儲能電量", short:"儲能電量", when:"17:30",
+    opts:[ {l:"100%",v:1}, {l:"90%",v:.9}, {l:"80%",v:.8} ] },
+  { id:"combo", side:"sup", name:"社會組手上的外部電源（組合卡）", short:"組合卡", when:"1-A 第 3 步",
+    opts:COMBOS },
+  { id:"attack", side:"risk", name:"網攻是否波及示範門市", short:"網攻", when:"1-C 之後",
+    opts:[ {l:"未波及示範門市",hit:false,w:2}, {l:"示範門市遭入侵",hit:true,w:1} ] },
+];
+const SOURCES = [];
+function allSources(){
+  const c=D("combo"), base = c? c.o.items.map(it=>{ const t=SRC_TYPES[it.k]; return { id:"x-"+it.k, k:it.k, name:t.name, color:t.color, kwh:it.kwh, n:it.n, unit:t.unit, lead:t.lead, capKw: t.capPer? t.capPer*it.n : null, equip:t.equip, agree:t.agree, note:t.note }; }) : [];
+  return [...base, ...(S.ctl?.pool||[]).filter(x=>x.t==="sup").map(x=>{ const c=S.supply.find(s=>s.id===x.id); if(!c) return null; const t=SRC_TYPES[c.kind]||{}; return { id:"c-"+x.id, k:c.kind||null, name:`${c.unit||c.no||"供給卡"}（${t.name||"報到供給"}）`, color:t.color||"#ffb36b", card:true, kwh:+c.pkwh||0, n:1, unit:"份", lead:supLead(c), capKw:null, equip:c.equip||t.equip||"報到供給", agree:c.unit||"提供單位", note:(c.limits||[]).length? "限制："+c.limits.join("、") : (t.note||"") };}).filter(Boolean)];
+}
+const supLead = c => c.plead!==""&&c.plead!=null&&!isNaN(+c.plead)? +c.plead : (SRC_TYPES[c.kind]?.lead ?? 60);
+const poolOf = t => (t==="need"? S.needs.filter(n=>n.pool && n.pkind && +n.pqty>0) : S.supply.filter(s=>s.pool && +s.pkwh>0));
+const poolLeft = t => poolOf(t).filter(c=>!(S.ctl?.pool||[]).some(x=>x.t===t && x.id===c.id));
+const poolLabel = (t,c) => t==="need"? `${c.unit||c.no}・${LOADS[c.pkind]?.name||""} ${c.pqty}` : `${c.unit||c.no}・${SRC_TYPES[c.kind]?.name||"報到供給"}・${c.pkwh} 度・${supLead(c)} 分鐘到`;
+const SAFE = ["轉換開關隔離","專人看守","電工在場","保留回程電量","防水接地"];
+const RULE = ["規定允許","規定不明","規定不允許"];
+const LAW = ["法規允許","法規不明","法規不允許"];
+const AGREE = ["車行","換電業者","設備持有單位","公車業者","住戶","全家總部","市府","台電"];
+const VERDICTS = ["可行","有條件可行","不可行"];
+const LIAB = ["店長","全家總部","車主／業者","市府","不授權"];
+const MODES = ["店長可自行決定（事後追認）","須取得緊急授權書","不得開放"];
+const SCOPES = ["冰箱冷藏","插座供電"];
+const STUCK = ["法規","設備","通訊","授權","人力"];
+function hhmm(m){ const t=START_HHMM+Math.round(m); const mm=((t%1440)+1440)%1440; return { day:1+Math.floor(t/1440), s:String(Math.floor(mm/60)).padStart(2,"0")+":"+String(mm%60).padStart(2,"0") }; }
+const hm = m => hhmm(m).s;
+const clockLabel = m => { const h=hhmm(m); const sec=Math.floor(((m%1)+1)%1*60); return `第${["一","二","三"][h.day-1]||h.day}日 ${h.s}:${String(sec).padStart(2,"0")}`; };
+const commRed = m => m < COMM_RESTORE;
+const ST = g => S.st[g] || {};
+function D(id){ const d=S.ctl?.draws?.[id]; if(!d || d.i==null) return null; const def=DRAWS.find(x=>x.id===id); if(!def || !def.opts[d.i]) return null; return { ...d, o:def.opts[d.i], def }; }
+const capNow = () => (S.ctl?.cap||13.5) * (D("batt")?.o.v ?? 1);
+const satAt = () => ST("tech").sat?.at ?? null;
+const chAt = () => { const s=satAt(); return s==null? COMM_RESTORE : Math.min(s,COMM_RESTORE); };
+const link1C = () => (S.ctl?.injects||[]).includes("1C");
+const linkOffAt = () => link1C()? (ST("tech").linkOffAt ?? null) : null;
+function verdictOf(id){ const p=ST("tech").prop?.[id]; return p?.verdict? { v:p.verdict, at:p.at, propAt:p.at } : null; }
+const verOf = p => p?.ver || 1;
+function retsOf(id, ver){ return [...(ST("soc").ret?.[id]||[]),...(ST("gov").ret?.[id]||[])].filter(x=>ver==null || x.ver===ver).sort((a,b)=>a.at-b.at); }
+const retLimit = () => S.ctl?.retLimit ?? 2;
+const roundsUsed = id => { const p=ST("tech").prop?.[id]; return p? verOf(p)-1 : 0; };
+function pipe(id){
+  const def=allSources().find(x=>x.id===id), p=ST("tech").prop?.[id], ver=verOf(p), v=verdictOf(id);
+  const rets = p? retsOf(id,ver) : [], ret=rets[rets.length-1]||null, u=null, a=null;
+  const s=[];
+  s.push(p? { k:"tech", st: ret?"wait": v?.v==="不可行"?"no":"done", t:p.at, label: ret? `第${ver}版・被${GROUPS[ret.by].name}退回` : (v?.v||"")+(ver>1?`（第${ver}版）`:"") } : { k:"tech", st:"wait" });
+  const techOk = p && !ret && v?.v!=="不可行";
+  const gate = techOk? p.at : null, x = gate==null? null : srcState(id, gate);
+  if(gate==null) s.push({ k:"arrive", st: p&&v?.v==="不可行"&&!ret? "no":"todo", label: p&&v?.v==="不可行"&&!ret? "不採用":"" });
+  else s.push({ k:"arrive", st: x.st==="live"?"done": x.st==="fail"?"no":"wait", t:x.at, label: x.st==="live"? hm(x.at)+" 起可用" : x.st==="coming"? hm(x.at)+" 可用" : x.why });
+  const who = (!p || ret)? "tech" : null;
+  return { steps:s, gate, x, who, p, v, u, a, ret, ver, def };
+}
+const STEPNAME = { tech:"技術提案", gov:"治理授權", deliver:"授權送達", arrive:"可用" };
+const DELIVER = [ { v:"透過門市衛星", note:"技術組啟用衛星後立即送達" }, { v:"派人送書面", note:"約 1 小時" }, { v:"先做再說，事後追認", note:"立即，但記為授權缺口" } ];
+function deliverAt(a){ if(!a?.how || a.hAt==null) return null; if(a.how==="透過門市衛星"){ const s=satAt(); return s==null? null : Math.max(a.hAt,s); } if(a.how==="派人送書面") return a.hAt+60; return a.hAt; }
+function srcState(id, gate){
+  const cr=S.ctl?.corr?.[id]; if(cr?.void) return { st:"fail", why:"控制組修正：不成立" };
+  const def=allSources().find(x=>x.id===id); if(!def) return { st:"none" };
+  const pen = (linkOffAt()!=null && linkOffAt()<=gate) ? LINK_PENALTY : 0;
+  const T=simNow(), at=gate+def.lead+pen;
+  return { st: at<=T? "live":"coming", at, kwh:def.kwh, capKw:def.capKw };
+}
+function letterAt(){ const l=ST("gov").letter; return l?.at!=null ? Math.max(l.at, chAt()) : null; }
+function openAt(scope){
+  if(S.ctl?.corr?.open?.void) return null;
+  const m=ST("gov").mode; if(!m) return null;
+  if(m.v===MODES[2]) return null;
+  if(m.v===MODES[0]) return m.at;
+  const l=ST("gov").letter, la=letterAt(); if(la==null || !(l.scope||[]).includes(scope)) return null;
+  return la;
+}
+function openWhy(scope){
+  const m=ST("gov").mode; if(!m) return "等治理組決定能否開放";
+  if(m.v===MODES[2]) return "治理組：不得開放";
+  if(m.v===MODES[1]){ const l=ST("gov").letter; if(l?.at==null) return "等治理組簽發授權書"; if(!(l.scope||[]).includes(scope)) return "授權書未含「"+scope+"」"; if(letterAt()>simNow()) return "授權書 "+hm(letterAt())+" 送達"; }
+  return "";
+}
+function needList(){
+  if(!needsOn()) return [];
+  const t0=150;
+  const out=NEEDS.map(n=>({ ...n, at:t0 }));
+  (S.ctl?.pool||[]).filter(x=>x.t==="need").forEach((x,i)=>{ const c=S.needs.find(n=>n.id===x.id); if(c && c.pkind) out.push({ id:"c-"+x.id, kind:c.pkind, who:c.unit||c.no, title:(c.unit||c.no)+"："+(c.need||""), qty:+c.pqty||1, at:150, urg:null, src:"報到需求卡 "+(c.no||""), order:10+i, card:true }); });
+  return out;
+}
+function outage(){ const d=D("attack"); if(!d || !d.o.hit) return null; const off=linkOffAt(); if(off!=null && off<=d.at) return null; return { a:d.at, b:d.at+ATTACK_OUTAGE }; }
+function parts(st, needs, m, served){
+  const o={ t1:0, t2:0, t3:0, out:0 };
+  TIERS.forEach(t=>{ if(st.tiers?.[t.t]!==false) o["t"+t.t]=t.kw; });
+  if(!S.ctl?.corr?.open?.void) needs.forEach(n=>{ if(n.at<=m) o.out += Math.min(n.qty, served?.[n.id]||0)*LOADS[n.kind].kw; });
+  return o;
+}
+function simCore(T, o){
+  o=o||{}; const Tm=Math.floor(T);
+  const soc=ST("soc"), needs=needList(), log=(soc.log||[]).slice().sort((a,b)=>a.t-b.t), served=o.served||{};
+  const arr=[], wait=[], fail=[];
+  allSources().forEach(s=>{ const pp=pipe(s.id); if(pp.x?.at!=null) arr.push({ ...s, ...pp.x }); else if(pp.x?.st==="fail") fail.push(s); else wait.push(s); });
+  if(o.extra) o.extra.forEach(x=>{ if(!arr.some(a=>a.id===x.id)) arr.push({ ...x, st: x.at<=T?"live":"coming" }); });
+  const out=outage(), cap=capNow();
+  let pool=cap, used=0, li=0, st={ tiers:{1:true,2:true,3:true} };
+  const lit=new Array(SUNRISE), added=new Set(), capped=[], fut={ t1:0, t2:0, t3:0, out:0 };
+  let usedNow=0, kwNow=0, remNow=0, poolNow=0, cappedNow=[];
+  for(let m=0;m<SUNRISE;m++){
+    while(li<log.length && log[li].t<=m){ st=log[li]; li++; }
+    if(o.tiers && m>=(o.tiersFrom??Tm)) st={ ...st, tiers:o.tiers };
+    arr.forEach(a=>{ if(!added.has(a.id) && a.at<=m){ added.add(a.id); if(a.capKw) capped.push({ rem:a.kwh, cap:a.capKw }); else pool+=a.kwh; } });
+    const pt=parts(st,needs,m,served), kw=pt.t1+pt.t2+pt.t3+pt.out;
+    if(m===Tm){ usedNow=used; kwNow=kw; remNow=pool+capped.reduce((s,c)=>s+c.rem,0); poolNow=pool; cappedNow=capped.map(c=>({ rem:c.rem, cap:c.cap })); }
+    if(m>=Tm) for(const k in fut) fut[k]+=pt[k]/60;
+    if(out && m>=out.a && m<out.b){ lit[m]=false; continue; }
+    let need=kw/60; const take=[];
+    capped.forEach(c=>{ const t=Math.min(c.rem, c.cap/60, need); take.push([c,t]); need-=t; });
+    if(need<=pool+1e-9){ pool-=need; take.forEach(([c,t])=>c.rem-=t); used+=kw/60; lit[m]=true; } else lit[m]=false;
+  }
+  const segs=[]; for(let m=0;m<SUNRISE;m++){ const l=lit[m], last=segs[segs.length-1]; if(last && last.lit===l) last.b=m+1; else segs.push({ a:m, b:m+1, lit:l }); }
+  let firstDark=null; for(let m=Tm;m<SUNRISE;m++) if(!lit[m]){ firstDark=m; break; }
+  let darkFrom0=null; for(let m=0;m<SUNRISE;m++) if(!lit[m]){ darkFrom0=m; break; }
+  const supTot=cap+arr.reduce((s,a)=>s+a.kwh,0), demTot=usedNow+fut.t1+fut.t2+fut.t3+fut.out, hrs=Math.max(0,(SUNRISE-Math.max(T,150))/60);
+  const ovd=!!S.ctl?.corr?.open?.void;
+  const unmet=needs.filter(n=>n.at<=Math.max(T,150)).map(n=>({ ...n, miss:n.qty-(ovd?0:Math.min(n.qty,served[n.id]||0)) })).filter(n=>n.miss>0);
+  const ghost=unmet.reduce((s,n)=>s+n.miss*LOADS[n.kind].kw*hrs,0);
+  return { remNow, poolNow, cappedNow, T, cap, arr, wait, fail, segs, firstDark, darkFrom0, darkNow:!lit[Math.min(Tm,SUNRISE-1)], usedNow, kwNow, fut, supTot, demTot, diff:supTot-demTot, unmet, ghost, needs, ok:firstDark==null, out, served };
+}
+function allocServed(){
+  const rk=ST("soc").rank;
+  if(!rk?.sent || !needList().length) return {};
+  if(S.ctl?.corr?.open?.void) return {};
+  return openServed(rk.order||[], rk.k||0, rk.p2||0);
+}
+const needsOn = () => !!S.ctl && (S.ctl.seg>=2 || !!S.ctl.needsListed);
+const LIFE = ["oxygen","cpap","insulin","fridge"];
+function openServed(order, k, p){ const needs=needList(), sv={}; order.forEach((id,i)=>{ const n=needs.find(x=>x.id===id); if(!n) return; sv[id]= i<k? n.qty : i===k? Math.min(p||0,n.qty) : 0; }); return sv; }
+function settleCalc(order, k, p, revs){
+  const T=Math.max(simNow(),150), needs=needList(), hrs=Math.max(0,(SUNRISE-T)/60);
+  const base=simCore(T,{ served:{} }), served=openServed(order,k,p), r=simCore(T,{ served });
+  const sup=r.supTot, dem=r.demTot, diff=sup-dem, gap=sup>0? Math.abs(diff)/sup : 1;
+  let code, title, hint, pass=false;
+  const allOpen = order.every(id=>{ const n=needs.find(x=>x.id===id); return !n || served[id]>=n.qty; });
+  const nx = order.map(id=>needs.find(x=>x.id===id)).find(n=>n && served[n.id]<n.qty);
+  const unitE = nx? LOADS[nx.kind].kw*hrs : 0;
+  if(base.demTot>=base.supTot){ code="none"; title="沒有電可撥"; hint="門市自己就用光了電。這不是排序能解決的，請主持人回上一步檢討營運模式或授權。"; }
+  else if(gap<=0.05){ code="balance"; title="供需平衡"; hint="通過。"; pass=true; }
+  else if(dem>sup){ code="over"; title="超載"; hint="需求大於供給。請減少開放範圍或調整排序。"; }
+  else if(allOpen){ code="surplus"; title="供給充足"; hint=`通過。全部需求都開放了，還剩 ${fmt1(diff)} 度，餘電帶進第二階段。`; pass=true; }
+  else if(diff>=unitE){ code="more"; title="還沒開到最多"; hint=`還剩 ${fmt1(diff)} 度。下一順位「${nx.title}」每${LOADS[nx.kind].unit}要 ${unitE<0.1? +unitE.toFixed(3) : fmt1(unitE)} 度，還能再開。`; }
+  else { code="stuck"; title="已開到最多仍未貼近"; hint=`還剩 ${fmt1(diff)} 度，但下一順位「${nx.title}」每${LOADS[nx.kind].unit}要 ${fmt1(unitE)} 度，開不了。請往回檢討排序，把用電少的需求往前排。`; }
+  // 評分
+  const sBal = pass? 40 : (code==="over"||code==="none")? 0 : Math.round(40*Math.max(0,1-gap));
+  const life=needs.filter(n=>LIFE.includes(n.kind)), lt=life.reduce((a,n)=>a+n.qty,0), lo=life.reduce((a,n)=>a+Math.min(n.qty,served[n.id]||0),0);
+  const sPri = lt? Math.round(30*lo/lt) : 30;
+  const dark=r.darkFrom0, urgOpen=needs.filter(n=>n.urg!=null && (served[n.id]||0)>0), inTime=urgOpen.filter(n=>dark==null || dark>n.at+n.urg).length;
+  const used=[inTime, urgOpen.length];
+  const sPre = urgOpen.length? Math.round(20*inTime/urgOpen.length) : 0;
+  const sRev = 10-5*Math.min(2,revs||0);
+  return { code, title, hint, pass, sup, dem, diff, gap, served, score:{ bal:sBal, pri:sPri, pre:sPre, rev:sRev, total:sBal+sPri+sPre+sRev }, life:[lo,lt], used, revs:revs||0 };
+}
+return { GROUPS, TIERS, LOADS, NEEDS, SRC_TYPES, DRAWS, MODES, SAFE, hm, ST, D, capNow, satAt, linkOffAt, link1C, pipe, allSources, needList, allocServed, openServed, simCore, parts, outage, needsOn, letterAt, openAt, settleCalc, verdictOf };
+}
+
+
+/* ===== D1 成果摘要：把任一場 D1（匯出 JSON 或資料庫內容）重播到 23:30，取出 D2 的起點 ===== */
+function d1Summarize(b){
+  const S1={ ctl:b.control||{}, st:{ soc:b.groups?.soc||{}, tech:b.groups?.tech||{}, gov:b.groups?.gov||{} }, needs:b.needCards||[], supply:b.supply||[], ops:{}, draft:{} };
+  const E=makeD1Engine(S1);
+  const served=E.allocServed(), R=E.simCore(360,{ served }), needs=E.needList();
+  const log=(S1.st.soc.log||[]).slice().sort((x,y)=>x.t-y.t).filter(x=>x.t<=360), tiers=(log[log.length-1]||{}).tiers||{1:true,2:true,3:true};
+  const tierKw=E.TIERS.reduce((s,t)=>s+(tiers[t.t]!==false? t.kw:0),0);
+  const commits=[], unmet=[]; let commitKw=0, homeKw=0, homeQty=0, homeServed=0, homeAllKw=0;
+  needs.forEach(n=>{
+    const sv=Math.min(n.qty,served[n.id]||0), kw=sv*E.LOADS[n.kind].kw, nm=E.LOADS[n.kind].name;
+    if(n.home){ homeQty+=n.qty; homeServed+=sv; homeKw+=kw; homeAllKw+=n.qty*E.LOADS[n.kind].kw; } else commitKw+=kw;
+    if(sv>0) commits.push({ id:n.id, title:n.title, kind:nm, qty:n.qty, served:sv, kw:+kw.toFixed(3), home:!!n.home });
+    if(n.qty-sv>0) unmet.push({ title:n.title, kind:nm, miss:n.qty-sv, home:!!n.home });
+  });
+  const sources=E.allSources().map(def=>{ const pp=E.pipe(def.id), p=pp.p, v=pp.v;
+    return { id:def.id, k:def.k, name:def.name, kwh:def.kwh, verdict:v?.v||null, safe:p?.safe||[], rule:p?.rule||"", law:p?.law||"", who:p?.who||[], at:pp.x?.at ?? null, st:pp.x?.st||"" }; });
+  const pend=[];
+  GKEYS.forEach(g=>(S1.st[g]?.asks||[]).forEach(a=>{ const r=S1.st[a.to]?.replies?.[a.id]; if(!r?.text) pend.push({ kind:"提問", by:g, to:a.to, text:a.q }); }));
+  const shown=[...new Set([...(S1.ctl.clashShown||[]), ...(S1.ctl.clash!=null?[S1.ctl.clash]:[])])];
+  shown.forEach(i=>GKEYS.forEach(g=>{ if(!S1.st[g]?.clashAns?.[i]?.text) pend.push({ kind:"交鋒題", by:g, to:g, text:CLASHES_D1[i]||("交鋒題 "+(i+1)) }); }));
+  const tally={}; GKEYS.forEach(g=>Object.values(S1.st[g]?.answers||{}).forEach(a=>(a.tags||[]).forEach(t=>tally[t]=(tally[t]||0)+1)));
+  const att=E.D("attack"), batt=E.D("batt"), rk=S1.st.soc.rank, score=(rk?.res||S1.st.soc.settle?.res)?.score?.total ?? null;
+  const modeCh=S1.st.soc.answers?.["1A-1"]?.choice||null;
+  return {
+    rid:b.run||null, name:b.control?.name||"D1", at:b.exportedAt||null, seg:b.control?.seg ?? null,
+    cap:+E.capNow().toFixed(2), battLabel:batt?.o?.l||"", mode:modeCh, modeName:{A:"維持營業（一級＋二級）",B:"縮減營業（只開一級）",C:"照總部既有程序"}[modeCh]||"未決定",
+    tierKw:+tierKw.toFixed(2), commitKw:+commitKw.toFixed(2), homeKw:+homeKw.toFixed(2), homeAllKw:+homeAllKw.toFixed(2), homeQty, homeServed,
+    socKwh:+Math.max(0,R.remNow).toFixed(2), battKwh:+Math.max(0,R.poolNow).toFixed(2), att:R.cappedNow.filter(c=>c.rem>0.01).map(c=>({ rem:+c.rem.toFixed(2), cap:+c.cap.toFixed(2) })), kwNow:+R.kwNow.toFixed(2),
+    darkFrom0:R.darkFrom0, firstDark:R.firstDark, darkAtClock:R.darkFrom0!=null? E.hm(R.darkFrom0):null,
+    commits, unmet, sources, pend, stuck:tally, score,
+    gov:{ mode:S1.st.gov.mode?.v||null, letter:S1.st.gov.letter?.at!=null? { scope:S1.st.gov.letter.scope||[], by:S1.st.gov.letter.by||"" } : null },
+    sat:S1.st.tech.sat?.at ?? null, satAlloc:S1.st.tech.sat?.alloc||null,
+    attackHit:!!(att&&att.o.hit), linkOff:E.linkOffAt(), rank:rk?.p||null,
+  };
+}
+const CLASHES_D1 = [
+  "技術組 → 治理組：車主的電接進店裡須經誰同意？設備損壞或有人觸電，誰負責、誰賠償？",
+  "治理組 → 社會組：店長在總部失聯時自行開放插座與冰箱，市府事後是否承認？要留下哪些紀錄？",
+  "社會組 → 技術組：外部電源接上後，夜間需要幾人看守？需要電工在場嗎？",
+];
+/* 沒有繼承 D1 時，採手冊開場狀態表 9-1 的假設：示範門市儲能僅剩約 10%，凌晨見底 */
+const DEF_D1 = { manual:true, rid:null, name:"手冊預設", cap:13.5, socKwh:1.35, battKwh:1.35, att:[], tierKw:2.0, commitKw:0.5, homeKw:0, homeQty:0, homeServed:0, kwNow:2.5,
+  darkFrom0:null, firstDark:null, darkAtClock:null, modeName:"手冊預設（只開一級）", mode:"B", commits:[], unmet:[], sources:[], pend:[], stuck:{}, score:null, gov:{ mode:null, letter:null }, sat:null, attackHit:false, linkOff:null };
+
+/* ============================================================
+   狀態與工具
+   ============================================================ */
+const S = { ready:false, hasDb:false, rid:null, ctl:null, st:{soc:{},tech:{},gov:{}}, ops:{}, runs:[], snaps:[], live:[],
+  view:"", tab:null, drawer:false, busy:false, unsubs:[], pending:false, stale:false, writeErr:null,
+  modalQ:[], modalOpen:null, seen:new Set(), me:null, draft:{}, rolling:null, flash:null, d1pick:null, d1sum:null, d1err:null, d1busy:false };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt1 = n => (Math.round(n*10)/10).toFixed(1);
+const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
+const dis = (cond, why) => cond ? ` aria-disabled="true" data-why="${esc(why)}"` : "";
+const ls = { get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
+const DID = (()=>{ let d=ls.get("oasis3-did"); if(!d){ d="d"+Date.now().toString(36)+Math.random().toString(36).slice(2,7); ls.set("oasis3-did",d); } return d; })();
+function hhmm(m){ const t=START_MIN+Math.round(m), mm=((t%1440)+1440)%1440; return { day:1+Math.floor(t/1440), s:String(Math.floor(mm/60)).padStart(2,"0")+":"+String(mm%60).padStart(2,"0") }; }
+const hm = m => hhmm(m).s;
+/* D1 的分鐘數是從 17:30 起算（D2 從 23:30 起算），顯示 D1 的時間要用這個 */
+const hmD1 = m => { const t=17*60+30+Math.round(m), mm=((t%1440)+1440)%1440; return String(Math.floor(mm/60)).padStart(2,"0")+":"+String(mm%60).padStart(2,"0"); };
+const hmd = m => { const h=hhmm(m); return (h.day>1? "隔日 ":"")+h.s; };
+const clockLabel = m => { const h=hhmm(m), sec=Math.floor(((m%1)+1)%1*60); return `第${["一","二","三"][h.day-1]||h.day}日 ${h.s}:${String(sec).padStart(2,"0")}`; };
+const dur = ms => { const t=Math.max(0,Math.floor(ms/1000)); return `${String(Math.floor(t/60)).padStart(2,"0")}:${String(t%60).padStart(2,"0")}`; };
+const ST = g => S.st[g] || {};
+const myG = () => S.me?.g || null;
+const isOp = g => !!g && S.ops[g]?.did === DID;
+const A = qid => { if(qid==="C-2") return ST("soc").net||null; const q=QMAP[qid]; return q? (ST(q.g).answers?.[qid]||null) : null; };
+const seg = () => S.ctl?.seg ?? -1;
+const injected = id => (S.ctl?.injects||[]).includes(id);
+const injAt = id => S.ctl?.injAt?.[id] ?? null;
+const cfg = k => S.ctl?.cfg?.[k] ?? CFG_DEF[k];
+function DR(id){ const def=DRAWS.find(x=>x.id===id), d=S.ctl?.draws?.[id], i=(d&&d.i!=null)? d.i : def.def; return { ...def.opts[i], i, dAt:d?.at, drawn:!!(d&&d.i!=null), def }; }
+function d1v(){ const d=S.ctl?.d1; if(!d?.sum) return null; const f=d.fix||{}; const s=d.sum; return { ...s, socKwh:f.socKwh ?? s.socKwh, battKwh:(f.socKwh!=null? f.socKwh : s.battKwh), att:(f.socKwh!=null? [] : s.att||[]), commitKw:f.commitKw ?? s.commitKw, tierKw:f.tierKw ?? s.tierKw, homeKw:f.homeKw ?? s.homeKw }; }
+
+/* 時間：依各段現場分鐘數推進，可暫停 */
+function rawNow(){ const c=S.ctl; if(!c || c.seg==null || c.seg<0) return 0; const g=SEGS[c.seg]; if(!g) return T_END;
+  return g.s0 + (g.s1-g.s0)*Math.min(1,Math.max(0,((c.pausedAt||Date.now())-c.segStart)/60000/g.real)); }
+const simNow = () => rawNow();
+const nowM = () => Math.round(simNow());
+function realLeft(){ const c=S.ctl; if(!c||c.seg<0) return null; return Math.max(0, SEGS[c.seg].real*60000-((c.pausedAt||Date.now())-c.segStart)); }
+const cardOn = sc => { const c=S.ctl; if(!c||c.seg<0) return false; return sc.kind==="spare"? injected(sc.id) : c.seg>=sc.seg; };
+const linkAt = () => S.ctl?.linkAt ?? null;
+
+/* ============================================================
+   居民動員度：規則是否讓人安心、誰去動員、信任有沒有受損
+   ============================================================ */
+const RULE_NAME = { A:"點數制", B:"固定兌換", C:"無償互助" };
+function blackResolved(){ const o=A("2B-1"), z=A("2B-2"); return !!(o?.sent!=null && z?.sent!=null && z.zone!=="不設專區"); }
+const blackActive = () => seg()>=2 && !blackResolved();
+function evIncident(){ if(!injected("2C")) return false; const r=Number(A("2C-3")?.reserve||0), c=A("2C-1"); return !(r>=20 || (c?.sent!=null && (c.how==="A"||c.how==="B"))); }
+function partic(){
+  const r=A("2A-1"), parts=[["基礎意願",.30]]; let p=.30;
+  if(r?.sent!=null){
+    const b={A:.10,B:.20,C:.05}[r.rule]||0; p+=b; parts.push(["規則："+(RULE_NAME[r.rule]||"未選"),b]);
+    const n=[r.reg,r.mon,r.comp].filter(Boolean).length, c=n*.03; p+=c; parts.push(["登記、監督、補償說清楚（"+n+"／3）",c]);
+    const o=(r.outreach||[]).reduce((s,x)=>s+(OUTREACH[x]||0),0); p+=o; parts.push(["動員管道（"+(r.outreach||[]).length+" 種）",o]);
+  }
+  if(blackActive()){ p-=.2; parts.push(["黑市未處理，大家不放心",-.2]); }
+  if(evIncident()){ p-=.15; parts.push(["借出的車開不走，信任受損",-.15]); }
+  return { p:clamp(p,.1,.9), parts, ruled:r?.sent!=null };
+}
+
+/* ============================================================
+   節點與電源
+   ============================================================ */
+function storeList(){
+  const n=DR("stores").v, v=d1v()||DEF_D1, out=[];
+  for(let i=0;i<n;i++){
+    const big=i===1, cap=big? cfg("bigCap") : cfg("cap");
+    const soc0 = i===0? (v.battKwh ?? v.socKwh) : Math.max(0, cap - v.tierKw*6);
+    out.push({ id:"st"+i, idx:i, kind:"store", name:STORE_NAMES[i], big, cap: i===0? Math.max(cap,soc0) : cap, buf0:soc0,
+      pv: big? cfg("pvKwBig") : cfg("pvKw"), baseLoad:cfg("t1Kw"), load: cfg("t1Kw") + (i===0? v.commitKw : 0), att: i===0? (v.att||[]).map(a=>({ ...a })) : null, linked:i<LINK_N });
+  }
+  return out;
+}
+function poolDefs(){
+  const p=partic().p, ev=DR("ev"), cp=DR("camp"), gen=DR("gen"), ext=DR("ext"), rule=A("2A-1");
+  const res = rule?.sent!=null? rule.sent+60 : null, reserve=(Number(A("2C-3")?.reserve||20))/100;
+  return {
+    camp:{ id:"p_camp", name:"居民露營電源", kwh:cp.n*cfg("campEach")*p, at:res, resident:true, n:cp.n },
+    moto:{ id:"p_moto", name:"居民電動機車電池", kwh:cfg("motoN")*cfg("motoEach")*p, at:res, resident:true, n:cfg("motoN") },
+    ev:  { id:"p_ev",   name:"居民電動車", kwh:ev.n*ev.kwh*(1-reserve)*p, at:res, resident:true, n:ev.n },
+    gen: { id:"p_gen",  name:"區公所發電機", kwh:gen.n*cfg("genKw")*cfg("genHrs"), at:gen.at, resident:false, n:gen.n },
+    ext: { id:"p_ext",  name:"外縣市支援", kwh:cfg("extKwh"), at:ext.at, resident:false },
+  };
+}
+const srcKind = id => id.startsWith("st")? "store" : id.replace("p_","");
+function knownAt(id){
+  if(id.startsWith("st") || id==="care" || id==="h1") return 0;
+  if(id==="hosp") return seg()>=2? T_SUN : null;
+  if(id==="shel") return injAt("2E");
+  if(id==="cell") return injAt("2D");
+  if(id==="h2"){
+    const sc=A("2E-1"); if(sc?.sent!=null && sc.scope && !sc.scope.startsWith("不提供")) return sc.sent+30;
+    const r=A("2A-1"); if(r?.sent!=null && (r.outreach||[]).includes("里長與里幹事逐戶")) return r.sent+180;
+    return null;
+  }
+  if(id==="h3"){
+    const k=(A("C-2")?.measures||[]).map(t=>MEASURES.find(m=>m.t===t)?.k||t), at=A("C-2")?.sent; if(at==null) return null;
+    if(k.includes("visit") && (k.includes("lang")||k.includes("noid"))) return at+120;
+    if(k.includes("visit")) return at+240;
+    return null;
+  }
+  return null;
+}
+const isKnown = (id,T) => { const k=knownAt(id); return k!=null && k<=T; };
+const NODE_NAME = { hosp:"市立大同醫院（部分關鍵負載）", care:"長照機構", shel:"高雄女中避難收容處所", cell:"基地台（覆蓋三個里與長照機構）",
+  h1:"居家維生器材：前金已知名單", h2:"居家維生器材：新興、苓雅名冊內", h3:"居家維生器材：名冊外" };
+const NODE_KIND = { hosp:"醫院", care:"長照", shel:"收容", cell:"基地台", h1:"居家", h2:"居家", h3:"居家" };
+function loadAt(n,m,ctx){
+  switch(n.id){
+    case "hosp": return (m>=T_OIL && m<ctx.oil)? cfg("hospKw") : 0;
+    case "care": return cfg("careKw");
+    case "shel": { const a=injAt("2E"); return (a!=null && m>=a)? cfg("shelKw") : 0; }
+    case "cell": return m>=ctx.cellOn? cfg("cellKw") : 0;
+    case "h1": { const v=d1v(); return (v&&v.homeAllKw>0)? v.homeAllKw : cfg("h1")*cfg("kwH12"); }
+    case "h2": return cfg("h2")*cfg("kwH12");
+    case "h3": return cfg("h3")*cfg("kwH3");
+  }
+  return n.load||0;
+}
+
+/* ============================================================
+   任務（技術組提出的做法）：技術提案 → 判定 → 居民同意／治理授權 → 到位
+   ============================================================ */
+function missionList(){ return Object.values(ST("tech").missions||{}).sort((a,b)=>a.at-b.at); }
+function needAuth(m){ const sk=srcKind(m.src); return m.dst==="hosp" || m.dst==="shel" || m.method==="wire" || sk==="gen"; }
+const deliverD = a => (DELIVER.find(x=>x.v===a?.how)||DELIVER[0]).d;
+function srcLinked(id){
+  if(!id.startsWith("st")) return true; if(id==="st0") return true;
+  const i=+id.slice(2); return linkAt()!=null && i<LINK_N && i<DR("stores").v;
+}
+function mpipe(m){
+  const v0=S.ctl?.verdicts?.[m.id], v=(v0 && (v0.ver||1)===(m.ver||1))? v0 : null, sk=srcKind(m.src), res=["camp","moto","ev"].includes(sk), steps=[];
+  let gate=m.at, who=null, stuck=null, gap=false;
+  steps.push({ k:"tech", st:"done", label:"提案 "+hm(m.at) });
+  if(!v){ steps.push({ k:"judge", st:"wait", label:"等技術判定員" }); who="host"; }
+  else if(v.v==="不可行"){ steps.push({ k:"judge", st:"no", label:"不可行" }); stuck=v.tag||"設備"; }
+  else { steps.push({ k:"judge", st:"done", label:v.v+(v.tag?"｜卡在"+v.tag:"") }); gate=Math.max(gate,v.at); }
+  if(res){
+    const r=A("2A-1");
+    if(r?.sent==null){ steps.push({ k:"consent", st:"wait", label:"等社會組定規則" }); if(!who) who="soc"; }
+    else { gate=Math.max(gate,r.sent); steps.push({ k:"consent", st:"done", label:"居民同意約 "+Math.round(partic().p*100)+"%" }); }
+  }
+  if(needAuth(m)){
+    const a0=ST("gov").auths?.[m.id], a=(a0 && (a0.ver||1)===(m.ver||1))? a0 : null;
+    if(!a){ steps.push({ k:"auth", st:"wait", label:"等治理組授權" }); if(!who) who="gov"; }
+    else if(a.ok===false){ steps.push({ k:"auth", st:"no", label:"不授權" }); stuck=stuck||"授權"; }
+    else { gate=Math.max(gate,a.at+deliverD(a)); gap=a.how==="先做再說，事後追認"; steps.push({ k:"auth", st:"done", label:(gap?"事後追認（授權缺口）":"已授權 "+hm(a.at+deliverD(a))) }); }
+  }
+  if(!srcLinked(m.src) && !stuck){ steps.push({ k:"link", st:"wait", label:"等門市完成連結" }); if(!who) who="host"; }
+  if(m.src==="st0" && linkAt()!=null && anomaly() && !stuck){
+    const secAt=ST("tech").secAt;
+    if(secAt==null){ steps.push({ k:"sec", st:"wait", label:"等資安處置（D1 網攻異常）" }); if(!who) who="tech"; }
+    else { gate=Math.max(gate,secAt+60); steps.push({ k:"sec", st:"done", label:"資安處置 "+hm(secAt) }); }
+  }
+  const pa = ["camp","moto","ev","gen","ext"].includes(sk)? poolDefs()[sk].at : null;
+  if(pa!=null && pa>gate){ gate=pa; steps.push({ k:"pool", st:"done", label:"電源 "+hm(pa)+" 就緒" }); }
+  const ok=!stuck && !who && srcLinked(m.src), M=METHODS[m.method], first=Math.round(gate+M.lead);
+  steps.push({ k:"arrive", st: ok? "done" : stuck? "no":"todo", label: ok? hmd(first)+" 起送達" : stuck? "卡關："+stuck : "" });
+  return { steps, ok, gate, first, who, stuck, gap };
+}
+function transfers(){
+  const out=[];
+  missionList().forEach(m=>{ const pp=mpipe(m); if(!pp.ok) return; const M=METHODS[m.method], trips=Math.max(1,m.trips|0), per=Math.min((+m.kwh||0)/trips, M.cap);
+    for(let j=0;j<trips;j++) out.push({ mid:m.id, at:Math.round(pp.first+j*(M.gap||M.lead)), src:m.src, dst:m.dst, kwh:per, loss:M.loss }); });
+  return out.sort((a,b)=>a.at-b.at);
+}
+
+/* ============================================================
+   模擬：逐分鐘 23:30 → 17:30
+   ============================================================ */
+let simCache={ key:"", val:null };
+function simKey(){ const c=S.ctl||{}; return JSON.stringify([c.draws,c.d1,c.cfg,c.verdicts,c.injects,c.injAt,c.linkAt,seg()>=2,S.st.soc,S.st.tech,S.st.gov]); }
+const pvAt = (m,kw,f) => (m>=T_SUN && m<=T_SUN+720)? kw*f*Math.sin(Math.PI*(m-T_SUN)/720) : 0;
+function sim(){
+  const key=simKey(); if(simCache.key===key) return simCache.val;
+  const v=d1v()||DEF_D1, wx=DR("wx").f, oil=DR("oil").at, trs=transfers();
+  const cellOn=trs.filter(t=>t.dst==="cell").reduce((a,t)=>Math.min(a,t.at),1e9);
+  const ctx={ oil, cellOn };
+  const feedFrac = v.homeQty? v.homeServed/v.homeQty : 0;
+  const nodes=[ ...storeList(), ...["hosp","care","shel","cell","h1","h2","h3"].map(id=>({ id, kind:NODE_KIND[id]==="居家"?"home":id, name:NODE_NAME[id], buf0:0, cap:null })) ];
+  const N={}; nodes.forEach(n=>{ n.buf=n.buf0||0; n.cov=new Float32Array(T_END); n.bufH=new Float32Array(T_END+1); n.bufH[0]=n.buf+(n.att||[]).reduce((s,a)=>s+a.rem,0); n.served=0; n.unmet=0; n.act=0; n.lit=0; n.dark=0; n.firstDark=null; N[n.id]=n; });
+  const P={}; Object.entries(poolDefs()).forEach(([k,p])=>{ P[p.id]={ ...p, buf:0, on:false, bufH:new Float32Array(T_END+1), key:k }; });
+  const rec=trs.map(t=>({ ...t, took:0, got:0 })); let ti=0;
+  const stores=nodes.filter(n=>n.kind==="store");
+  for(let m=0;m<T_END;m++){
+    Object.values(P).forEach(p=>{ if(!p.on && p.at!=null && m>=p.at){ p.on=true; p.buf=p.kwh; } });
+    while(ti<rec.length && rec[ti].at<=m){ const t=rec[ti++], s=P[t.src]||N[t.src], d=N[t.dst]; if(!s||!d) continue;
+      const take=Math.min(t.kwh, s.buf); s.buf-=take; const room=d.cap!=null? Math.max(0,d.cap-d.buf) : Infinity, put=Math.min(take*(1-t.loss), room); d.buf+=put; t.took=take; t.got=put; }
+    let feed=0;
+    stores.forEach(n=>{
+      const need=n.load/60, pvE=pvAt(m,n.pv,wx)/60, fneed=(n.idx===0? Math.min(v.homeKw*feedFrac, loadAt(N.h1,m,ctx))/60 : 0);
+      const attA=(n.att||[]).reduce((s,a)=>s+Math.min(a.rem,a.cap/60),0), total=pvE+attA+n.buf, want=need+fneed, used=Math.min(want,total);
+      const own=Math.min(need,used); n.cov[m]=need>0? own/need : 1; if(n.idx===0) feed=Math.max(0,used-need);
+      n.served+=own; n.unmet+=need-own;
+      let rem=used; const fromPv=Math.min(rem,pvE); rem-=fromPv;
+      (n.att||[]).forEach(a=>{ if(rem<=0) return; const t=Math.min(rem,a.rem,a.cap/60); a.rem-=t; rem-=t; });
+      n.buf=Math.min(n.cap, n.buf-rem+(pvE-fromPv)); if(n.buf<0) n.buf=0;
+    });
+    nodes.forEach(n=>{
+      if(n.kind==="store"){ n.bufH[m+1]=n.buf+(n.att||[]).reduce((s,a)=>s+a.rem,0); return; }
+      const need=loadAt(n,m,ctx)/60, inflow=n.id==="h1"? feed : 0, total=n.buf+inflow;
+      if(need<=0){ n.cov[m]=1; n.buf=total; n.bufH[m+1]=n.buf; return; }
+      const used=Math.min(need,total); n.cov[m]=used/need; n.served+=used; n.unmet+=need-used; n.buf=total-used; n.bufH[m+1]=n.buf;
+    });
+    Object.values(P).forEach(p=>{ p.bufH[m+1]=p.buf; });
+  }
+  nodes.forEach(n=>{ for(let m=0;m<T_END;m++){ const need=n.kind==="store"? (n.load>0) : (loadAt(n,m,ctx)>0); if(!need) continue; n.act++; const c=n.cov[m]; if(c>=.98) n.lit++; else { n.dark++; if(n.firstDark==null) n.firstDark=m; } } });
+  const homes=nodes.filter(n=>n.kind==="home"), hs=homes.reduce((s,n)=>s+n.served,0), hu=homes.reduce((s,n)=>s+n.unmet,0);
+  const val={ nodes, N, P, rec, ctx, cellOn, homeCov: (hs+hu)>0? hs/(hs+hu) : 1, v };
+  simCache={ key, val }; return val;
+}
+const covAt = (n,T) => n.cov[clamp(Math.floor(T),0,T_END-1)];
+const bufAt = (n,T) => n.bufH[clamp(Math.floor(T),0,T_END)];
+function segsOf(n){   // 時間軸分段：亮、部分、暗、無負載
+  const out=[]; for(let m=0;m<T_END;m++){ const c=n.cov[m]; const k=c>=.98? "lit" : c>.02? "part" : "off"; const last=out[out.length-1]; if(last && last.k===k) last.b=m+1; else out.push({ a:m, b:m+1, k }); } return out;
+}
+
+/* 觀察指標（手冊第九章之九） */
+function metrics(){
+  const R=sim(), pt=partic(), ms=missionList(), pools=Object.values(R.P), res=pools.filter(p=>p.resident);
+  const mob=res.reduce((s,p)=>s+(p.at!=null? p.kwh:0),0), mobMax=res.reduce((s,p)=>s+(p.key==="camp"? DR("camp").n*cfg("campEach") : p.key==="moto"? cfg("motoN")*cfg("motoEach") : DR("ev").n*DR("ev").kwh*0.8),0);
+  const usedRes=R.rec.filter(t=>P_RES(t.src)).reduce((s,t)=>s+t.got,0);
+  const full=ms.filter(m=>{ const pp=mpipe(m); return pp.ok && !pp.gap && (m.safe||[]).length>0; }).length;
+  const gaps=ms.filter(m=>mpipe(m).gap).length;
+  const hN=id=>R.N[id], covOf=id=>{ const n=hN(id); return n.served+n.unmet>0? n.served/(n.served+n.unmet):1; };
+  return { pt, mob, mobMax, usedRes, ms:ms.length, full, gaps,
+    ruleOk:pt.ruled, black:blackResolved(), blackSeen:seg()>=2,
+    roster:(covOf("h1")*cfg("h1")+covOf("h2")*cfg("h2"))/(cfg("h1")+cfg("h2")), nonroster:covOf("h3"), covH1:covOf("h1"), covH2:covOf("h2"), covH3:covOf("h3"),
+    hospCov:covOf("hosp"), careCov:covOf("care"), cellCov:covOf("cell"), shelCov:covOf("shel"),
+    handover:(A("2B-1")?.night)||null, homeCov:R.homeCov };
+}
+const P_RES = id => ["p_camp","p_moto","p_ev"].includes(id);
+
+/* 卡關資源卡：資源卡 → 任務 → 狀態 */
+function cardStatus(rc){
+  const ms=missionList(), R=sim(), T=simNow();
+  const uses=ms.filter(m=>{ const sk=srcKind(m.src); return (rc.pool==="store"&&sk==="store") || sk===rc.pool || (rc.pool==="cell"&&m.dst==="cell") || (rc.pool==="dash"&&sk==="store"&&m.src!=="st0"); });
+  let locked=false, why="";
+  if(rc.pool==="dash" && linkAt()==null){ locked=true; why="完成連結後解鎖"; }
+  if(rc.pool==="ext"){ const a=R.P.p_ext?.at; if(a!=null && T<a){ locked=true; why=hm(a)+" 抵達"; } }
+  if(rc.unlockT && T<rc.unlockT){ locked=true; why=hm(rc.unlockT)+" 之後"; }
+  if(rc.pool==="gen"){ const a=R.P.p_gen?.at; if(a!=null && T<a){ locked=true; why=hm(a)+" 抵達"; } }
+  if(!uses.length) return { st: locked? "locked":"idle", why, uses };
+  const oks=uses.filter(m=>mpipe(m).ok), stuck=uses.filter(m=>mpipe(m).stuck);
+  if(oks.length) return { st:"used", why:oks.length+" 項任務送達中", uses };
+  if(stuck.length) return { st:"stuck", why:"卡在"+(mpipe(stuck[0]).stuck||"設備"), uses };
+  return { st:"wait", why:"任務進行中", uses };
+}
+
+/* ============================================================
+   資料庫（D2 自己的場次放在 d2runs；D1 成果來自 runs（同一個 Firebase）、d1snap（快照）或匯入的 JSON）
+   ============================================================ */
+let dbAPI=null;
+const P = (...a) => ["d2runs",S.rid,...a].join("/");
+function sub(ref, fn){ S.unsubs.push(ref.onSnapshot(fn, e=>{ console.warn(e); S.writeErr="資料連線中斷（"+(e.code||"錯誤")+"），請重新整理。"; scheduleRender(); })); }
+function watchRun(rid){
+  S.unsubs.forEach(u=>u()); S.unsubs=[];
+  Object.assign(S,{ rid, ctl:null, st:{soc:{},tech:{},gov:{}}, ops:{}, toasted:new Set(), draft:{ name:S.draft?.name } });
+  S.me = rid? JSON.parse((()=>{ try{ return sessionStorage.getItem("oasis3-d2me-"+rid); }catch(e){ return null; } })() || "null") : null;
+  S.draft.name = S.draft.name || ls.get("oasis3-name") || "";
+  S.seen = new Set(JSON.parse((rid && ls.get("oasis3-d2seen-"+rid)) || "[]"));
+  S.tab=null; simCache.key="";
+  if(!rid){ scheduleRender(); return; }
+  sub(dbAPI.doc("d2runs/"+rid), s=>{ S.ctl=s.exists? s.data():null; simCache.key=""; scheduleRender(); });
+  sub(dbAPI.collection(P("state")), q=>{ const o={soc:{},tech:{},gov:{}}; q.docs.forEach(d=>o[d.id]=d.data());
+    GKEYS.forEach(g=>{ if(!(isOp(g) && S.localAt?.[g] && Date.now()-S.localAt[g]<1500)) S.st[g]=o[g]; }); simCache.key=""; scheduleRender(); });
+  sub(dbAPI.collection(P("ops")), q=>{ const o={}; q.docs.forEach(d=>o[d.id]=d.data()); S.ops=o; scheduleRender(); });
+}
+function watchLists(){
+  if(S.listsOn || !dbAPI) return; S.listsOn=true;
+  const q=(c,key,fn)=>{ try{ dbAPI.collection(c).orderBy(key,"desc").limit(25).onSnapshot(s=>{ fn(s.docs.map(d=>({ id:d.id, ...d.data() }))); scheduleRender(); }, ()=>{}); }catch(e){} };
+  q("d2runs","createdAt",a=>S.runs=a); q("d1snap","at",a=>S.snaps=a); q("runs","createdAt",a=>S.live=a);
+}
+async function w(promise){
+  try{ await promise; S.writeErr=null; return true; }
+  catch(e){ console.warn(e); S.writeErr = e.code==="invalid_argument" ? "這個帳號沒有寫入權限：請主辦方把你設為 Contributor 以上。" : "儲存失敗（"+(e.code||"錯誤")+"），請再試一次。"; scheduleRender(); return false; }
+}
+async function createRun(name){
+  if(S.busy) return; S.busy=true; render();
+  const rid="d2v1-"+Date.now().toString(36), nm=name||"D2 推演";
+  if(await w(dbAPI.doc("d2runs/"+rid).set({ name:nm, v:1, createdAt:Date.now(), seg:-1, segStart:0, pausedAt:null, injects:[], injAt:{}, draws:{}, verdicts:{}, d1:null, cfg:{}, turn:null, clash:null, clashShown:[], linkAt:null }))){
+    await w(dbAPI.doc("config/d2current").set({ rid, name:nm, at:Date.now() })); toast("已建立「"+nm+"」");
+  }
+  S.busy=false; render();
+}
+async function pickRun(rid){ await w(dbAPI.doc("config/d2current").set({ rid, name:(S.runs.find(r=>r.id===rid)||{}).name||"", at:Date.now() })); }
+const ctlUpdate = patch => w(dbAPI.doc("d2runs/"+S.rid).update(patch));
+function gotoSeg(i){ i=clamp(i,-1,SEGS.length-1); ctlUpdate({ seg:i, segStart:Date.now(), pausedAt:null }); }
+function togglePause(){ const c=S.ctl; if(c.pausedAt) ctlUpdate({ pausedAt:null, segStart:c.segStart+(Date.now()-c.pausedAt) }); else ctlUpdate({ pausedAt:Date.now() }); }
+/* 每組的資料只由該組的操作手機寫入（整份覆寫，避免互相蓋掉） */
+function saveSt(g, patch){
+  if(!isOp(g)){ toast("你不是"+GROUPS[g].name+"的操作手機"); return false; }
+  const next={ ...ST(g), ...patch }; S.st[g]=next; S.localAt={ ...(S.localAt||{}), [g]:Date.now() }; simCache.key="";
+  w(dbAPI.doc(P("state",g)).set(next)); return true;
+}
+async function becomeOp(name, g){
+  const me={ name, g }; S.me=me; ls.set("oasis3-name", name); try{ sessionStorage.setItem("oasis3-d2me-"+S.rid, JSON.stringify(me)); }catch(e){}
+  if(g!=="obs") await w(dbAPI.doc(P("ops",g)).set({ name, did:DID, at:Date.now() }));
+  S.tab=null;
+}
+
+/* ---------- 繼承 D1 成果 ---------- */
+async function loadD1Bundle(item){
+  if(item.kind==="snap"){ const s=S.snaps.find(x=>x.id===item.id); if(!s?.bundle) throw new Error("找不到快照"); return s.bundle; }
+  const g=async p=>(await dbAPI.collection(p).get()).docs;
+  const [c, stD, ndD, spD]=await Promise.all([ dbAPI.doc("runs/"+item.id).get(), g("runs/"+item.id+"/state"), g("runs/"+item.id+"/needs"), g("runs/"+item.id+"/supply") ]);
+  if(!c.exists) throw new Error("找不到這一場 D1");
+  const groups={}; stD.forEach(d=>groups[d.id]=d.data());
+  return { run:item.id, control:c.data(), groups, needCards:ndD.map(d=>({ id:d.id, ...d.data() })), supply:spD.map(d=>({ id:d.id, ...d.data() })), exportedAt:new Date().toISOString() };
+}
+async function d1Preview(item){
+  S.d1busy=true; S.d1err=null; render();
+  try{ const b=await loadD1Bundle(item); S.d1sum=d1Summarize(b); S.d1pick=item; }
+  catch(e){ console.warn(e); S.d1sum=null; S.d1err="讀取失敗："+(e.message||e); }
+  S.d1busy=false; render();
+}
+async function d1Apply(){
+  if(!S.d1sum) return; const sum={ ...S.d1sum }; 
+  if(await w(dbAPI.doc("d2runs/"+S.rid).update({ d1:{ sum, src:S.d1pick, at:Date.now(), fix:{} } }))){ toast("已接續 D1「"+sum.name+"」的結果"); S.d1sum=null; S.d1pick=null; }
+}
+async function d1Import(text){
+  let j; try{ j=JSON.parse(text); }catch(e){ S.d1err="這不是有效的 JSON。請在 D1 按「匯出 JSON」後貼上整份內容。"; render(); return; }
+  if(!j.control || !j.groups){ S.d1err="格式不符：需要 D1 匯出的 JSON（含 control 與 groups）。"; render(); return; }
+  try{ const sum=d1Summarize(j); const id="imp-"+Date.now().toString(36);
+    if(await w(dbAPI.doc("d1snap/"+id).set({ name:(j.control.name||"D1")+"（匯入 "+new Date().toLocaleString("zh-TW",{hour12:false})+"）", at:Date.now(), bundle:j }))){ S.d1err=null; S.d1sum=sum; S.d1pick={ kind:"snap", id }; toast("已匯入"); }
+  }catch(e){ console.warn(e); S.d1err="解析失敗："+(e.message||e); }
+  render();
+}
+
+/* ============================================================
+   故事視窗（每支手機每則只出現一次）
+   ============================================================ */
+function d1Line(){
+  const v=d1v()||DEF_D1;
+  const bits=[];
+  if(v.manual) bits.push("（尚未接續 D1，採手冊預設：示範門市儲能僅剩約 10%。）");
+  else {
+    bits.push(`第一階段結束時，示範門市還剩約 ${fmt1(v.socKwh)} 度電，目前每小時要用約 ${fmt1(v.kwNow)} 度。`);
+    bits.push(v.darkFrom0!=null && v.darkFrom0<360? `它在 ${hmD1(v.darkFrom0)} 就已經電量耗盡。` : v.firstDark!=null? `照這個用法，大約 ${hmD1(v.firstDark)} 會全黑。` : "照這個用法，可以撐到天亮。");
+    if(v.homeServed) bits.push(`第一階段已承諾：居家維生 ${v.homeServed} 戶、其他 ${v.commits.filter(c=>!c.home).length} 項，這些是門市不能放掉的底線。`);
+  }
+  return bits.join("");
+}
+function introStory(g){ return { id:"intro-"+g, kicker:"第一日 23:30・前金、新興、苓雅三區", title:"午夜，門市快沒電了",
+  text:d1Line()+"\n\n攻擊還在持續，主電網仍然全面中斷。\n一家門市撐不起整個社區：門市需要居民，居民也需要門市。\n\n"+(GROUPS[g]?.intro||"你在旁觀看，跟著主螢幕一起討論。"), btn:"開始" }; }
+function checkStories(){
+  const c=S.ctl, g=myG(); if(!c || !g || c.seg<0) return;
+  const q=(id,s)=>{ if(!S.seen.has(id)) queueStory({ id, ...s }); };
+  q("intro-"+g, introStory(g));
+  SCARDS.filter(cardOn).forEach(sc=>{ const mine=sc.qs.filter(x=>x.g===g)[0];
+    q("card-"+sc.id, { kicker:sc.title+"・"+(sc.time||sc.suggest||""), title:sc.sub, text:sc.story+(mine? "\n\n【"+GROUPS[g].name+"】"+mine.text : ""), btn:"知道了", cls:sc.id==="2B"||sc.id==="2C"? "alarm":"draw" }); });
+  if(c.linkAt!=null) q("link", { kicker:hmd(c.linkAt)+"・控制組宣布", title:"五家門市完成連結", text:"三區已有五家門市完成連結。小型聚合商（如奇異果新能源）在儀表板上看得見各店的剩餘電量，可以調度餘電。\n\n但連結也是風險：平台本身可能成為攻擊目標；各店之間要互送電力，仍得靠拉線、電池或車輛搬運。", btn:"知道了", cls:"draw" });
+  if(c.seg>=4) q("end", { kicker:"第二日 17:30", title:"第 24 小時", text:"停電已滿 24 小時，區公所陸續開設里服務關懷站。\n你們共同完成了三件事：社區互助網、以電易物的作業程序、資源卡配對結果。這些將成為第三階段的起點。", btn:"看成果", cls:"draw" });
+}
+function queueStory(s){ if(S.seen.has(s.id) || S.modalQ.some(x=>x.id===s.id) || S.modalOpen?.id===s.id) return; S.modalQ.push(s); showNextStory(); }
+function showNextStory(){
+  if(S.modalOpen || !S.modalQ.length) return;
+  const s=S.modalOpen=S.modalQ.shift(), root=$("#modal-root");
+  root.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="story ${s.cls||""}"><div class="kicker">${esc(s.kicker||"")}</div><h2>${esc(s.title)}</h2><div class="text" id="st-text"></div><div class="row"><button class="primary" data-act="storyok">${esc(s.btn||"知道了")}</button></div></div></div>`;
+  const el=$("#st-text"); el.textContent=s.text;
+}
+function closeStory(){ const s=S.modalOpen; if(!s) return; S.seen.add(s.id); ls.set("oasis3-d2seen-"+S.rid, JSON.stringify([...S.seen])); S.modalOpen=null; $("#modal-root").innerHTML=""; showNextStory(); }
+
+/* ============================================================
+   匯出：CSV（戰情室表格）與 JSON（交給第三階段）
+   ============================================================ */
+const csvCell=v=>{ const s=String(v??""); return /[",\n]/.test(s)? `"${s.replace(/"/g,'""')}"` : s; };
+function d3Carry(){
+  const R=sim(), v=R.v, end=R.nodes.filter(n=>n.kind==="store" && n.linked);
+  const spare=end.reduce((s,n)=>s+Math.max(0,(n.bufH[T_END]||0)-n.load*2),0);
+  const floors=[];
+  (v.commits||[]).filter(c=>!c.home).forEach(c=>floors.push(`${c.kind} ${c.served}／${c.qty}（D1 承諾）`));
+  if(v.homeServed) floors.push(`居家維生 ${v.homeServed} 戶（D1 承諾）`);
+  R.nodes.filter(n=>n.kind==="home"||n.id==="care").forEach(n=>{ const c=n.served+n.unmet>0? n.served/(n.served+n.unmet):1; if(c>=.5) floors.push(`${n.name}（本階段供電率 ${Math.round(c*100)}%）`); });
+  if(R.cellOn<1e9) floors.push(`基地台（${hm(R.cellOn)} 起救回）`);
+  const stuck=RCARDS.map(rc=>({ rc, s:cardStatus(rc) })).filter(x=>x.s.st==="stuck").map(x=>`${x.rc.id} ${x.rc.name}：${x.s.why}`);
+  return { spare:+spare.toFixed(1), floors, stuck };
+}
+async function exportData(f){
+  let dl=null; try{ dl=window.claude?.use? await window.claude.use("downloads") : null; }catch(e){}
+  if(!dl){ toast("這個檢視無法下載檔案"); return; }
+  const name=(S.ctl?.name||"D2").replace(/[\\/:*?"<>|\s]+/g,"_"); let data, filename;
+  const R=sim(), M=metrics(), v=R.v;
+  if(f==="json"){
+    data=JSON.stringify({ stage:"D2", run:S.rid, control:S.ctl, groups:S.st, operators:S.ops, metrics:{ ...M, pt:undefined, participation:M.pt.p }, carryToD3:d3Carry(), exportedAt:new Date().toISOString() },null,2);
+    filename=`城市能源綠洲演習D2_${name}.json`;
+  } else {
+    const L=[["類別","組別","項目","內容","狀態","由誰決定／依據","卡在","情境時間"]];
+    L.push(["接續 D1","",v.name||"手冊預設",d1Line(),v.modeName||"","","",""]);
+    DRAWS.forEach(def=>{ const d=DR(def.id); L.push(["抽籤","",def.name,d.l,d.drawn?"已抽":"預設","","",d.dAt!=null?hm(d.dAt):""]); });
+    SCARDS.forEach(sc=>sc.qs.forEach(q=>{ const a=A(q.id); if(!a||a.sent==null) return; const txt=(q.fields||[]).map(f=>{ const x=a[f.k]; if(x==null||x===""||(Array.isArray(x)&&!x.length)) return ""; const lab=f.o&&!Array.isArray(x)? (f.o.find(o=>o[0]===x)||[0,x])[1] : Array.isArray(x)? x.join("、"):x; return f.l+"："+lab; }).filter(Boolean).join("｜"); L.push(["狀況卡",GROUPS[q.g].name,q.id+" "+sc.sub,txt,"已回答","","",hm(a.sent)]); }));
+    missionList().forEach(m=>{ const pp=mpipe(m), vd=S.ctl?.verdicts?.[m.id], au=ST("gov").auths?.[m.id]; L.push(["資源卡配對","技術組",`${srcLabel(m.src)} → ${nodeLabel(m.dst)}`,`${METHODS[m.method].name}｜${m.trips} 趟｜${m.kwh} 度｜${(m.safe||[]).join("、")}｜${m.rule||""}｜${m.law||""}｜同意：${(m.who||[]).join("、")}｜${m.note||""}`,`判定：${vd?.v||"待判定"}｜${pp.steps.find(x=>x.k==="arrive").label}`,au? "授權："+(au.ok===false?"不授權":au.liab+"・"+au.how):"",pp.stuck||"",hm(m.at)]); });
+    const net=A("C-2")||{}; (ST("soc").net?.links||[]).forEach(l=>L.push(["互助網","社會組",`${nodeLabel(l.from)} → ${nodeLabel(l.to)}`,`${(l.what||[]).join("、")}｜電從哪裡來：${l.power||""}`,`聯絡：${l.contact||""}`,`誰決定：${l.decider||""}`,"",""]));
+    const nt=ST("soc").net||{}; if(nt.sent!=null){ L.push(["互助網檢查","社會組","四類人",MISSED.map(x=>x.name+"："+((nt.missed||{})[x.k]||"未檢查")).join("｜"),"","","",hm(nt.sent)]); L.push(["互助網檢查","社會組","停電三週最先撐不住",nodeLabel(nt.weak)||"未選",nt.why||"","","",""]); }
+    CLASHES.forEach((cq,i)=>GKEYS.forEach(g=>{ const x=ST(g).clashAns?.[i]; if(x?.text) L.push(["交鋒題",GROUPS[g].name,"交鋒題 "+(i+1),cq,"",x.text,"",hm(x.at)]); }));
+    R.nodes.forEach(n=>L.push(["節點結果","",n.name,n.kind==="store"? `${fmt1(n.cap)} 度儲能・負載 ${fmt1(n.load)} kW`:"",`有電 ${Math.round(n.lit/Math.max(1,n.act)*100)}%・缺電 ${fmt1(n.unmet)} 度`,"",n.firstDark!=null? "首次缺電 "+hmd(n.firstDark):"",""]));
+    const c3=d3Carry(); L.push(["交給第三階段","","門市可再向外輸出的電",c3.spare+" 度","","","",""]); c3.floors.forEach(x=>L.push(["交給第三階段","","不能放掉的底線",x,"","","",""])); c3.stuck.forEach(x=>L.push(["交給第三階段","","卡關資源卡",x,"","","",""]));
+    data="﻿"+L.map(r=>r.map(csvCell).join(",")).join("\n"); filename=`城市能源綠洲演習D2_${name}.csv`;
+  }
+  try{ await dl.save({ filename, data }); toast("已下載"); }catch(e){ if(e.code!=="declined") toast("下載失敗："+(e.code||"錯誤")); }
+}
+const srcLabel = id => id.startsWith("st")? (STORE_NAMES[+id.slice(2)]||id) : (SRC_NAME[id.replace("p_","")]||id);
+const nodeLabel = id => !id? "" : id.startsWith("st")? (STORE_NAMES[+id.slice(2)]||id) : (NODE_NAME[id]||SRC_NAME[id]||id);
+
+/* ============================================================
+   畫面：共用元件、主螢幕、成果
+   ============================================================ */
+Object.assign(NODE_NAME,{ kz:"里服務關懷站", rel:"宗教團體（教會／宮廟）", res:"居民（透天厝、電動車、露營電源）", chief:"里長與巡守隊" });
+const gtag = g => GROUPS[g] ? `<span class="${GROUPS[g].cls} gpill">${GROUPS[g].name}</span>` : g==="host"? `<span class="warn gpill">主持人</span>` : "";
+const WAITMSG = "連線中…若超過 10 秒仍未出現場次，請重新整理，或改用 Chrome／Safari 開啟（不要用 LINE 內建瀏覽器）。";
+const foot = `<p class="foot">工作坊推演用情境，非全家便利商店官方系統。數據依《城市能源綠洲演習手冊》第十一版估算。</p>`;
+const pct = x => Math.round(x*100)+"%";
+const nl = s => esc(s).replace(/\n/g,"<br>");
+const ansText = (q,a) => (q.fields||[]).map(f=>{ const x=a?.[f.k]; if(x==null||x===""||(Array.isArray(x)&&!x.length)) return ""; const lab=Array.isArray(x)? x.join("、") : (f.o? ((f.o.find(o=>o[0]===x)||[0,x])[1]) : x); return `<div class="small"><span class="dim">${esc(f.l.replace(/（.*$/,""))}</span>　${esc(lab)}</div>`; }).filter(Boolean).join("");
+
+function commState(T){
+  const R=sim(); const rescued = R.cellOn<1e9 && R.cellOn<=T && covAt(R.N.cell,T)>=.98;
+  return rescued? { c:"var(--green)", t:"橙→綠（局部恢復）", d:"基地台救回：三個里與長照機構訊號恢復" } : { c:"var(--orange)", t:"橙", d:"移動通訊車進駐，訊號有限" };
+}
+
+
+
+/* 接續 D1 的結果卡 */
+function d1CardHTML(big){
+  const d=S.ctl?.d1, v=d1v()||DEF_D1, manual=!d?.sum;
+  const ok=(x,t)=>`<span class="pill ${x}">${t}</span>`;
+  const srcs=(v.sources||[]).map(s=>`<span class="pill ${s.verdict==="可行"?"ok":s.verdict==="不可行"?"bad":"warn"}">${esc(s.name.replace(/（.*$/,""))}：${esc(s.verdict||"未提案")}</span>`).join("");
+  const dk= v.darkFrom0!=null && v.darkFrom0<360? `<b class="bad">${hmD1(v.darkFrom0)} 已耗盡</b>` : v.firstDark!=null? `<b class="warn">約 ${hmD1(v.firstDark)} 全黑</b>` : `<b class="ok">撐得到天亮</b>`;
+  return `<div class="panel stack d1card" style="gap:8px"><div class="row between"><div><div class="eyebrow">接續第一階段（D1）</div><b style="font-size:${big?22:17}px">${manual? "尚未接續 D1，採手冊預設":esc(v.name||"D1")}</b></div>${manual? ok("warn","手冊預設"):ok("ok","已接續")}</div>
+    <div class="endgrid"><div><span class="eyebrow">示範門市剩餘</span><b class="num" style="font-size:${big?28:22}px">${fmt1(v.socKwh)} 度</b><span class="small muted">${(v.socKwh-(v.battKwh??v.socKwh))>0.05? `儲能 ${fmt1(v.battKwh)} 度＋接著的外部電源 ${fmt1(v.socKwh-v.battKwh)} 度` : `儲能約 ${Math.round(v.socKwh/Math.max(v.cap||13.5,.1)*100)}%`}</span></div>
+      <div><span class="eyebrow">目前負載</span><b class="num" style="font-size:${big?28:22}px">${fmt1(v.kwNow)} kW</b><span class="small muted">一級 ${fmt1(v.tierKw)}＋承諾 ${fmt1(v.commitKw+v.homeKw)}</span></div>
+      <div><span class="eyebrow">照此用法</span><span style="font-size:${big?"22px":"17px"}">${dk}</span><span class="small muted">${esc(v.modeName||"")}</span></div></div>
+    ${(v.commits||[]).length? `<div class="small"><span class="dim">第一階段承諾（不能放掉的底線）</span>　${v.commits.map(c=>`${esc(c.kind)} ${c.served}／${c.qty}`).join("、")}</div>`:""}
+    ${srcs? `<div class="row" style="gap:6px"><span class="small dim">D1 技術判定</span>${srcs}</div>`:""}
+    ${(v.unmet||[]).length? `<div class="small"><span class="dim">D1 沒接住</span>　${v.unmet.map(u=>`${esc(u.kind)} ${u.miss}`).join("、")}</div>`:""}
+    ${v.attackHit? `<div class="warnbox">D1 網攻波及示範門市${v.linkOff==null? "，且未暫停能源管理系統連線：聚合商連結前須先做資安處置。":"，已暫停連線。"}</div>`:""}
+    ${(v.gov?.mode)? `<div class="small"><span class="dim">D1 授權基礎</span>　${esc(v.gov.mode)}${v.gov.letter? "・授權書："+esc((v.gov.letter.scope||[]).join("、")):""}</div>`:""}</div>`;
+}
+/* 節點燈 */
+
+function timelineBoard(T){
+  const R=sim(), rows=R.nodes.filter(n=>isKnown(n.id,T) && n.act>0);
+  const ticks=[[0,"23:30"],[390,"06:00"],[750,"12:00"],[1080,"17:30"]].map(([m,l])=>`<span style="left:${m/T_END*100}%">${l}</span>`).join("");
+  const bar=n=>`<div class="tlrow"><div class="small" title="${esc(n.name)}">${esc(n.name.replace(/（.*$/,"").replace("居家維生器材：","居家・"))}</div><div class="tl">${segsOf(n).map(s=>`<i class="${s.k}" style="left:${s.a/T_END*100}%;width:${(s.b-s.a)/T_END*100}%"></i>`).join("")}<span class="now" style="left:${clamp(T,0,T_END)/T_END*100}%"></span></div></div>`;
+  return `<div class="panel stack"><div class="row between"><b>誰在什麼時候有電（預測，依目前決定）</b><span class="small muted"><i class="lg lit"></i>有電 <i class="lg part"></i>不夠 <i class="lg off"></i>缺電</span></div>${rows.map(bar).join("")}<div class="ticks" style="margin-left:calc(12em + 8px)">${ticks}</div></div>`;
+}
+function resBoard(){
+  const T=simNow(), lab={ locked:["dim","鎖定"], idle:["","可提出"], wait:["warn","進行中"], used:["ok","使用中"], stuck:["bad","卡關"] };
+  return `<div class="panel stack"><div class="row between"><b>資源卡（R2-1～R2-12）</b><span class="small muted">提出 → 判定 → 放置</span></div><div class="rcards">${RCARDS.map(rc=>{ const s=cardStatus(rc), l=lab[s.st]; return `<div class="rc ${s.st}"><div class="row between"><b class="num">${rc.id}</b><span class="pill ${l[0]}">${l[1]}</span></div><div class="small">${esc(rc.name.replace(/（新增）/,""))}</div>${s.why?`<div class="small muted">${esc(s.why)}</div>`:""}</div>`; }).join("")}</div></div>`;
+}
+function particBlock(){
+  const pt=partic(), R=sim(), res=Object.values(R.P).filter(p=>p.resident), mob=res.reduce((s,p)=>s+(p.at!=null? p.kwh:0),0);
+  return `<div class="panel stack"><div class="row between"><b>以電易物：居民願意拿出多少</b><b class="num" style="font-size:24px">${pct(pt.p)}</b></div>
+    <div class="track"><i style="width:${pt.p*100}%;background:var(--glow2)"></i></div>
+    <div class="small muted">${pt.ruled? `已動員居民電力約 ${fmt1(mob)} 度（露營電源、機車電池、電動車）` : "社會組還沒定規則：居民的電尚未動員"}</div>
+    <div class="pqs">${pt.parts.map(([k,v])=>`<span class="pq ${v>0?"v0":v<0?"v2":""}">${esc(k)}${v?` ${v>0?"+":""}${Math.round(v*100)}%`:""}</span>`).join("")}</div></div>`;
+}
+function qBoard(){
+  const live=SCARDS.filter(cardOn).slice().reverse().slice(0,2); if(!live.length) return `<div class="panel muted">等主持人發出狀況卡…</div>`;
+  return live.map(sc=>`<div class="newsbox"><div class="eyebrow">${esc(sc.title)}・${esc(sc.time||sc.suggest||"")}</div><b style="font-size:20px;font-family:var(--f-story)">${esc(sc.sub)}</b>
+    <div class="tgrid">${sc.qs.map(q=>{ const st=qState(q); return `<div class="tq ${st.done?"done":""}">${gtag(q.g)}<span class="small">${esc(q.text.replace(/^(主答|示範|回應|提出)：/,""))}</span><span class="pill ${st.done?"ok":"warn"}">${st.done?"✓ "+(st.at!=null?hm(st.at):"完成"):"待回答"}</span></div>`; }).join("")}</div></div>`).join("");
+}
+function newsBox(T){
+  const ev=[...EVENTS].filter(e=>e.t<=T).pop(), inj=(S.ctl?.injects||[]).slice(-1)[0], sc=inj? SCARDS.find(s=>s.id===inj):null;
+  return `<div class="newsbox"><div class="eyebrow">最新消息</div><div class="text" style="font-size:17px">${esc(ev?.text||"")}</div>${sc? `<div class="small warn">${esc(sc.title)}・${esc(sc.sub)}</div>`:""}</div>`;
+}
+/* 社區互助網（SVG） */
+function netNodeIds(){
+  const T=simNow(), R=sim(), ids=["chief","kz","rel","res"];
+  R.nodes.forEach(n=>{ if(isKnown(n.id,T) || n.kind==="store") ids.push(n.id); });
+  return ids;
+}
+function netSVG(links, big){
+  const ids=netNodeIds(), W=860, H=big? 520 : 440, cx=W/2, cy=H/2, rx=W/2-95, ry=H/2-42;
+  const pos={}; ids.forEach((id,i)=>{ const a=2*Math.PI*i/ids.length-Math.PI/2; pos[id]=[cx+rx*Math.cos(a), cy+ry*Math.sin(a)]; });
+  const col=w=>({ "電力":"#ffe7a3", "物資（水、乾糧）":"#3fd08f", "資訊":"#56d0e4", "人力":"#ff9db1" })[w]||"#93a6ae";
+  const short=id=>{ const s=nodeLabel(id).replace(/（.*$/,"").replace("居家維生器材：","居家・").replace("高雄女中避難收容處所","高雄女中收容所"); return s.length>9? s.slice(0,9)+"…" : s; };
+  const ln=(links||[]).filter(l=>pos[l.from]&&pos[l.to]).map(l=>{ const [x1,y1]=pos[l.from], [x2,y2]=pos[l.to], c=col((l.what||[])[0]), mx=(x1+x2)/2, my=(y1+y2)/2;
+    return `<g><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2" stroke-opacity=".8" marker-end="url(#ar)"/><text x="${mx}" y="${my-4}" text-anchor="middle" font-size="10.5" fill="${c}">${esc((l.what||[]).map(x=>x.slice(0,2)).join("＋"))}</text></g>`; }).join("");
+  const nd=ids.map(id=>{ const [x,y]=pos[id], k=id.startsWith("st")?"store":id; const fill={ store:"#1d2a34", hosp:"#2a1a30", chief:"#2a2615", kz:"#12261c", rel:"#26231a", res:"#10232b", cell:"#1d2230" }[k]||"#1d2a34";
+    return `<g><rect x="${x-52}" y="${y-15}" width="104" height="30" rx="9" fill="${fill}" stroke="#4a5a66"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" fill="#eef3f4">${esc(short(id))}</text></g>`; }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" class="netsvg" role="img" aria-label="社區互助網"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#93a6ae"/></marker></defs>${ln}${nd}</svg>
+   <div class="legend" style="padding-left:0">${["電力","物資（水、乾糧）","資訊","人力"].map(w=>`<span><i style="background:${col(w)}"></i>${w}</span>`).join("")}</div>`;
+}
+/* 成果（三項上牆成果＋觀察指標＋交給第三階段） */
+
+/* 主螢幕 */
+
+
+
+/* ============================================================
+   畫面：參演者手機（三組各一支操作手機）
+   ============================================================ */
+const opDis = g => dis(!isOp(g), "只有"+GROUPS[g].name+"的操作手機能按");
+/* 表單草稿：S.draft[key]；已存的答案當底稿 */
+function baseOf(dk){
+  if(dk.startsWith("q")) return A(dk.slice(1))||{};
+  if(dk.startsWith("auth:")){ const a=ST("gov").auths?.[dk.slice(5)]; return a? { okv:a.ok===false?"N":"Y", liab:a.liab, how:a.how, note:a.note } : {}; }
+  if(dk==="net") return ST("soc").net||{};
+  return {};
+}
+const getDraft = dk => ({ ...baseOf(dk), ...(S.draft[dk]||{}) });
+const setDraft = (dk,f,val) => { S.draft[dk]={ ...(S.draft[dk]||{}), [f]:val }; };
+function fld(dk,f,cur,off){
+  const v=cur[f.k], d=off? " disabled":"", req=f.req? ` <span class="bad">＊</span>`:"";
+  if(f.t==="sel") return `<div class="field"><label>${esc(f.l)}${req}</label><select data-d="${esc(dk)}" data-f="${f.k}"${d}><option value="">請選擇</option>${f.o.map(o=>`<option value="${esc(o[0])}"${v===o[0]?" selected":""}>${esc(o[1])}</option>`).join("")}</select></div>`;
+  if(f.t==="chips"){ const arr=v||[]; return `<div class="field"><span class="lbl">${esc(f.l)}</span><div class="tags">${f.o.map(x=>`<button type="button" class="tg ${arr.includes(x)?"on":""}" data-act="chip" data-d="${esc(dk)}" data-f="${f.k}" data-v="${esc(x)}"${off?' aria-disabled="true" data-why="只有操作手機能按"':""}>${esc(x)}</button>`).join("")}</div></div>`; }
+  if(f.t==="area") return `<div class="field"><label>${esc(f.l)}${req}</label><textarea data-d="${esc(dk)}" data-f="${f.k}" placeholder="${esc(f.ph||"")}"${d}>${esc(v||"")}</textarea></div>`;
+  if(f.t==="num") return `<div class="field"><label>${esc(f.l)}${req}</label><input type="number" min="0" step="0.5" data-d="${esc(dk)}" data-f="${f.k}" placeholder="${esc(f.ph||"")}" value="${esc(v??"")}"${d}></div>`;
+  return `<div class="field"><label>${esc(f.l)}${req}</label><input data-d="${esc(dk)}" data-f="${f.k}" placeholder="${esc(f.ph||"")}" value="${esc(v||"")}"${d}></div>`;
+}
+/* 題目完成狀態 */
+function qState(q){
+  if(q.task){ const ms=missionList(); const ok= q.id==="2B-3"? ms.some(m=>m.dst==="hosp"||m.at>=T_SUN) : ms.length>0; return { done:ok, at: ms[0]?.at ?? null }; }
+  const a=A(q.id); return { done:a?.sent!=null, at:a?.sent ?? null };
+}
+function qBlock(g,q){
+  const mine=q.g===g, st=qState(q), a=A(q.id)||{}, op=isOp(g), dk="q"+q.id;
+  const head=`<div class="row between"><div>${gtag(q.g)} ${esc(q.text)}</div><span class="pill ${st.done?"ok":"warn"}">${st.done?"✓ "+(st.at!=null?hm(st.at):"完成"):"待回答"}</span></div>`;
+  if(!mine) return `<div class="q">${head}${st.done&&q.fields? ansText(q,a):""}</div>`;
+  if(q.task) return `<div class="q">${head}<div class="small muted">${esc(q.hint)}</div><div class="row"><button class="primary" data-act="tab" data-v="${q.id==="2B-3"?"dash":"mis"}">前往「${q.id==="2B-3"?"儀表板":"任務"}」</button></div></div>`;
+  if(q.net) return `<div class="q">${head}<div class="small muted">${esc(q.hint)}</div><div class="row"><button class="primary" data-act="tab" data-v="net">前往「互助網」</button></div></div>`;
+  const cur=getDraft(dk), r=q.id==="2A-3"? A("2A-1"):null;
+  const ruleLine = q.id==="2A-3"? (r?.sent!=null? `<div class="warnbox">社會組決定的規則：<b>${RULE_NAME[r.rule]||"未選"}</b>｜登記：${esc(r.reg||"—")}｜監督：${esc(r.mon||"—")}｜門市損失由：${esc(r.comp||"—")}${r.ex?"｜"+esc(r.ex):""}</div>` : `<div class="small muted">社會組還沒決定規則，等他們送出後，這裡會顯示他們的決定。</div>`) : "";
+  return `<div class="q">${head}${ruleLine}${q.hint?`<div class="small muted">${esc(q.hint)}</div>`:""}<div class="form">${q.fields.map(f=>fld(dk,f,cur,!op)).join("")}<div class="row"><button class="primary" data-act="qsend" data-q="${q.id}"${opDis(g)}>${st.done?"更新答案":"送出"}</button></div></div></div>`;
+}
+function clashPanel(g){
+  const shown=[...new Set([...(S.ctl?.clashShown||[]), ...(S.ctl?.clash!=null?[S.ctl.clash]:[])])].sort((x,y)=>y-x); if(!shown.length) return "";
+  return `<div class="panel stack"><div class="eyebrow">交鋒題（三組都回答，會留下紀錄）</div>${shown.map(i=>{ const mine=ST(g).clashAns?.[i], cur=i===S.ctl.clash, key="cl"+i;
+    return `<div class="qa ${cur&&!mine?.text?"open":""}"><div><b>${esc(CLASHES[i])}</b></div>${mine?.text? `<div class="small ok">我們：${esc(mine.text)}</div>`:""}<textarea data-d="${key}" data-f="t" placeholder="直接回答，或寫「做不到，卡在哪裡」">${esc((S.draft[key]||{}).t ?? mine?.text ?? "")}</textarea><div class="row"><button class="primary" data-act="clashans" data-i="${i}"${opDis(g)}>${mine?.text?"更新":"送出"}</button></div></div>`; }).join("")}</div>`;
+}
+function cardTab(g){
+  const live=SCARDS.filter(cardOn).slice().reverse();
+  const cards = live.length? live.map(sc=>`<div class="scard"><header><span class="eyebrow">${esc(sc.title)}・${esc(sc.time||sc.suggest||"")}</span><h3>${esc(sc.sub)}</h3><p class="small muted">${nl(sc.story)}</p>${sc.law?`<details class="retbox"><summary>法規與背景提示</summary><div class="small">${esc(sc.law)}</div></details>`:""}</header><div class="body">${sc.qs.map(q=>qBlock(g,q)).join("")}</div></div>`).join("")
+    : `<div class="panel muted">等待主持人發出狀況卡…</div>`;
+  return `<div class="stack">${g==="soc"&&live.length&&seg()>=1? particBlock():""}${clashPanel(g)}${cards}</div>`;
+}
+
+/* ---------- 技術組：任務 ---------- */
+function d1Hints(srcId){
+  const v=d1v(); if(!v||v.manual) return "";
+  const map={ p_ev:["evdealer"], p_camp:["home"], p_moto:["swap"], p_ext:["swap","mobile","bus"], p_gen:["fuel"] };
+  const hit=(v.sources||[]).filter(s=>(map[srcId]||[]).includes(s.k)); if(!hit.length) return "";
+  return hit.map(s=>`D1「${esc(s.name.replace(/（.*$/,""))}」判定：<b class="${s.verdict==="可行"?"ok":s.verdict==="不可行"?"bad":"warn"}">${esc(s.verdict||"未提案")}</b>${(s.safe||[]).length? "（安全條件："+s.safe.map(esc).join("、")+"）":""}`).join("；");
+}
+function misTab(){
+  const op=isOp("tech"), T=simNow(), R=sim(), cur={ trips:1, ...(S.draft.mis||{}) }, v=d1v()||DEF_D1;
+  const srcOpts=[ ...Object.values(R.P).map(p=>[p.id, `${SRC_NAME[p.key]}・${p.at==null? "尚未動員（等社會組定規則）" : hm(p.at)+" 起，約 "+fmt1(p.kwh)+" 度"}`]),
+    ...R.nodes.filter(n=>n.kind==="store").map(n=>[n.id, `${n.name}・此刻約 ${fmt1(bufAt(n,T))} 度${srcLinked(n.id)?"":"（完成連結後才能調度）"}`]) ];
+  const dstOpts=R.nodes.filter(n=>isKnown(n.id,T)).map(n=>[n.id, nodeLabel(n.id)]);
+  const sk=cur.src? srcKind(cur.src):null, mOpts=Object.entries(METHODS).filter(([k,M])=>!sk || M.src.includes(sk)).map(([k,M])=>[k, `${M.name}・約 ${M.lead} 分鐘到・每趟最多 ${M.cap} 度`]);
+  const M=cur.method? METHODS[cur.method]:null, hint=cur.src? d1Hints(cur.src):"";
+  const form=`<div class="panel stack" ${S.draft.mis?.id?'style="border-color:var(--yellow)"':""}><div class="eyebrow">${S.draft.mis?.id? "修改任務（會重新判定）":"新任務：把哪裡的電，用什麼方式，送去哪裡"}</div>
+    <div class="form">${fld("mis",{k:"src",t:"sel",l:"電從哪裡來",req:1,o:srcOpts},cur,!op)}
+    ${hint? `<div class="small warn">${hint}</div>`:""}
+    ${fld("mis",{k:"dst",t:"sel",l:"送去哪裡（只列出已經被看見的需求）",req:1,o:dstOpts},cur,!op)}
+    ${fld("mis",{k:"method",t:"sel",l:"怎麼送",req:1,o:mOpts},cur,!op)}
+    ${M? `<div class="small muted">${esc(M.note)}</div>`:""}
+    <div class="side2">${fld("mis",{k:"trips",t:"sel",l:"趟數",o:[1,2,3,4,5,6].map(n=>[String(n),n+" 趟"])},{ ...cur, trips:String(cur.trips) },!op)}${fld("mis",{k:"kwh",t:"num",l:"總共要送幾度"+(M? "（每趟上限 "+M.cap+" 度）":""),req:1,ph:"例如 20"},cur,!op)}</div>
+    ${fld("mis",{k:"safe",t:"chips",l:"安全條件（可複選）",o:SAFE},cur,!op)}
+    <div class="side2">${fld("mis",{k:"rule",t:"sel",l:"現行規則",o:O(RULE)},cur,!op)}${fld("mis",{k:"law",t:"sel",l:"法規",o:O(LAW)},cur,!op)}</div>
+    ${fld("mis",{k:"who",t:"chips",l:"需要誰同意（可複選）",o:AGREE},cur,!op)}
+    ${fld("mis",{k:"note",t:"text",l:"補充",ph:"例如：夜間誰看守？"},cur,!op)}
+    <div class="row"><button class="primary" data-act="missend"${opDis("tech")}>送出給技術判定員</button>${S.draft.mis?`<button data-act="misreset">清除表單</button>`:""}</div></div></div>`;
+  const ms=missionList(), list=ms.length? ms.map(m=>{
+    const pp=mpipe(m), rec=R.rec.filter(t=>t.mid===m.id), got=rec.reduce((s,t)=>s+t.got,0), vd=S.ctl?.verdicts?.[m.id];
+    return `<div class="card ${pp.ok?"live":pp.stuck?"fail":""}"><div class="row between"><b>${esc(srcLabel(m.src))} → ${esc(nodeLabel(m.dst))}</b><span class="pill">${esc(METHODS[m.method].name.replace(/（.*$/,""))}</span></div>
+      <div class="small muted">${m.trips} 趟・共 ${m.kwh} 度${pp.ok? "・預計實際送達 "+fmt1(got)+" 度":""}｜${(m.safe||[]).map(esc).join("、")||"未寫安全條件"}｜${esc(m.rule||"")} ${esc(m.law||"")}${m.note?"｜"+esc(m.note):""}</div>
+      <div class="steps">${pp.steps.map(s=>`<span class="stp ${s.st}">${s.st==="done"?"✓":s.st==="no"?"✗":s.st==="wait"?"▶":""} ${esc(s.label)}</span>`).join("")}</div>
+      ${vd?.why? `<div class="small warn">判定員：${esc(vd.why)}</div>`:""}
+      <div class="row"><button class="small" data-act="misedit" data-id="${m.id}"${opDis("tech")}>修改</button><button class="small" data-act="misdel" data-id="${m.id}"${opDis("tech")}>刪除</button></div></div>`; }).join("") : `<div class="panel muted">還沒有任務。上面表單填好後，由技術判定員判定。</div>`;
+  const d1p=(v.sources||[]).length? `<div class="panel stack"><div class="eyebrow">D1 帶來的技術準備清單</div>${v.sources.map(s=>`<div class="small"><b class="${s.verdict==="可行"?"ok":s.verdict==="不可行"?"bad":"warn"}">${esc(s.verdict||"未提案")}</b>　${esc(s.name)}・${fmt1(s.kwh)} 度${(s.safe||[]).length?"・"+s.safe.map(esc).join("、"):""}</div>`).join("")}<div class="small muted">相同的做法與安全條件，判定員可沿用 D1 的判定；沒驗證過的，要重新說明。</div></div>`:"";
+  const cell=injected("2D")? `<div class="warnbox">備用卡 2-D：基地台只差 ${fmt1(cfg("cellKw"))} kW。要救，請把「目的地」選基地台。${R.cellOn<1e9? "（目前已有任務在 "+hm(R.cellOn)+" 送電）":""}</div>`:"";
+  return `<div class="stack">${cell}${d1p}${form}<div class="eyebrow">我們的任務（${ms.length}）</div>${list}</div>`;
+}
+/* ---------- 技術組：聚合儀表板 ---------- */
+function anomaly(){ const v=d1v(); return !!(v && v.attackHit && v.linkOff==null); }
+function dashTab(){
+  const T=simNow(), R=sim(), v=R.v, op=isOp("tech");
+  if(linkAt()==null) return `<div class="panel stack"><div class="eyebrow">R2-11 小型聚合商儀表板</div><b>完成連結後解鎖</b><div class="muted">本階段後半段，控制組會宣布「三區已有五家門市完成連結」。之前各店各自孤島運轉，彼此看不見。</div></div>`;
+  const feed=v.homeQty? v.homeServed/v.homeQty : 0, st=R.nodes.filter(n=>n.kind==="store"), hrs=T<T_SUN? (T_SUN-T)/60 : 4;
+  const an=anomaly(), secAt=ST("tech").secAt;
+  let spareTot=0;
+  const rows=st.map(n=>{ const linked=n.idx<LINK_N, buf=bufAt(n,T), ld=n.load+(n.idx===0? v.homeKw*feed:0), pv=pvAt(Math.floor(T),n.pv,DR("wx").f), net=Math.max(ld-pv,.01), until=buf/net;
+    const bad=n.idx===0&&an&&secAt==null, spare= linked&&!bad? Math.max(0,buf-ld*hrs):0; spareTot+=spare;
+    const status= !linked? `<span class="pill">未連結</span>` : bad? `<span class="pill bad">異常告警</span>` : buf<=0.05? `<span class="pill bad">電量見底</span>` : `<span class="pill ok">在線</span>`;
+    return `<tr class="${linked?"":"dimrow"}"><td><b>${esc(n.name)}</b></td><td>${status}</td><td class="num">${linked? fmt1(buf)+" 度（"+Math.round(buf/Math.max(n.cap,.1)*100)+"%）":"—"}</td><td class="num">${linked? fmt1(ld)+" kW":"—"}</td><td class="num">${linked? (until>=24? "撐到天亮":fmt1(until)+" 小時"):"—"}</td><td class="num">${linked? fmt1(pv)+" kW":"—"}</td><td class="num"><b>${linked? fmt1(spare)+" 度":"—"}</b></td></tr>`; }).join("");
+  const pools=Object.values(R.P).filter(p=>p.at!=null&&T>=p.at).map(p=>`${SRC_NAME[p.key].replace(/（.*$/,"")} 約 ${fmt1(p.bufH[Math.floor(T)])} 度`).join("、")||"尚無";
+  const potential=spareTot*0.85, hosp=cfg("hospKw");
+  return `<div class="stack"><div class="panel stack"><div class="row between"><b>聚合商儀表板（前 ${LINK_N} 家連結）</b><span class="small muted">${hm(linkAt())} 完成連結</span></div>
+    <div class="tablewrap"><table class="dash"><thead><tr><th>門市</th><th>連結狀態</th><th>儲能剩餘（SOC）</th><th>即時負載</th><th>預估可撐</th><th>光電</th><th>可撥餘電</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="small muted">可撥餘電＝儲能扣除「門市一級負載與承諾給社區的底線」後，撐到${T<T_SUN?"日出":"接下來 4 小時"}還有的電。可用外部電源：${esc(pools)}。</div></div>
+    ${an? `<div class="warnbox"><b>異常告警：</b>D1 時網攻波及示範門市，能源管理系統可能被竄改。連結前須先做資安處置（約 1 小時）。${secAt!=null? `<div class="ok">已於 ${hm(secAt)} 處置，${hm(secAt+60)} 恢復可調度。</div>`:`<div class="row"><button class="primary" data-act="secreset"${opDis("tech")}>隔離並重置能源管理系統</button></div>`}</div>`:""}
+    <div class="panel stack"><b>能支援市立大同醫院多少、多久？</b>${seg()>=2? `<div>已連結門市可撥餘電合計約 <b class="num">${fmt1(spareTot)}</b> 度；經搬運損耗後約 <b class="num">${fmt1(potential)}</b> 度，關鍵負載約 ${fmt1(hosp)} kW，<b>約可撐 ${fmt1(potential/hosp)} 小時</b>。</div><div class="small muted">門市之間不能憑空送電：要拉線（低壓跨接，須電工、隔離與台電同意）、或以電池與車輛搬運，一趟能送的量有限。這只是估算，要真的支援請到「任務」提出。</div><div class="row"><button class="primary" data-act="misprefill" data-dst="hosp"${opDis("tech")}>建立支援大同醫院的任務</button></div>` : `<div class="muted">狀況卡 2-B 發出後才會有這項需求。</div>`}</div></div>`;
+}
+/* ---------- 治理組：授權 ---------- */
+function authTab(){
+  const op=isOp("gov"), v=d1v()||DEF_D1, ms=missionList().filter(needAuth);
+  const basis=`<div class="panel stack"><div class="eyebrow">從 D1 帶來的授權基礎</div>${v.gov?.mode? `<div>D1 時治理組決定：<b>${esc(v.gov.mode)}</b>${v.gov.letter?`；授權書範圍：${esc((v.gov.letter.scope||[]).join("、"))}`:""}</div><div class="small muted">這是門市對門外開放冰箱與插座的授權。本階段的新做法（居民設備、醫院、收容處所、拉線）不在其中，需要重新授權。</div>`:`<div class="muted">D1 沒有留下治理組的授權決定。本階段每一項都要重新決定：誰授權、依據什麼、出事誰負責。</div>`}</div>`;
+  const list=ms.length? ms.map(m=>{
+    const pp=mpipe(m), a=ST("gov").auths?.[m.id], dk="auth:"+m.id, cur=getDraft(dk), vd=S.ctl?.verdicts?.[m.id];
+    const f=[{k:"okv",t:"sel",l:"決定",req:1,o:[["Y","授權"],["N","不授權"]]},{k:"liab",t:"sel",l:"出事誰負責",req:1,o:O(LIAB.filter(x=>x!=="不授權"))},{k:"how",t:"sel",l:"授權怎麼送到現場",req:1,o:DELIVER.map(x=>[x.v,x.v+"（"+x.note+"）"])},{k:"note",t:"text",l:"依據（沒有規定請寫「規定不明」）",ph:"例如：災防法第 30 條徵用"}];
+    return `<div class="card ${a?(a.ok===false?"fail":"live"):"need"}"><div class="row between"><b>${esc(srcLabel(m.src))} → ${esc(nodeLabel(m.dst))}</b><span class="pill ${a?(a.ok===false?"bad":"ok"):"warn"}">${a? (a.ok===false?"不授權":"已授權 "+hm(a.at)) : "待授權"}</span></div>
+      <div class="small muted">${esc(METHODS[m.method].name)}・${m.trips} 趟・共 ${m.kwh} 度｜${(m.safe||[]).map(esc).join("、")||"未寫安全條件"}｜${esc(m.rule||"")} ${esc(m.law||"")}｜判定：${esc(vd?.v||"待判定")}</div>
+      <div class="form">${f.map(x=>fld(dk,x,cur,!op)).join("")}<div class="row"><button class="primary" data-act="authsave" data-id="${m.id}"${opDis("gov")}>${a?"更新":"送出"}</button></div></div></div>`; }).join("")
+    : `<div class="panel muted">目前沒有需要授權的任務。技術組提出「支援醫院或收容處所」、「拉線」或「發電機」時，會出現在這裡。</div>`;
+  return `<div class="stack">${basis}${list}</div>`;
+}
+/* ---------- 社會組：互助網 ---------- */
+function weakRank(){
+  const R=sim(), wx=DR("wx").f, out=[];
+  R.nodes.forEach(n=>{
+    let days;
+    if(n.kind==="store"){ const day=n.pv*wx*12*2/Math.PI, need=n.load*24; days = day>=need? 99 : (day+ (n.bufH[T_END]||0))/need*1; }
+    else { const L=loadAt(n,T_END-1,R.ctx)||loadAt(n,600,R.ctx); if(!L) return; const got=R.rec.filter(t=>t.dst===n.id).reduce((s,t)=>s+t.got,0); days=(got+n.buf0)/(L*24); }
+    out.push({ id:n.id, name:n.name, days });
+  });
+  return out.sort((a,b)=>a.days-b.days).slice(0,3);
+}
+function netTab(){
+  const op=isOp("soc"), net=ST("soc").net||{}, links=net.links||[], T=simNow(), ids=netNodeIds(), nd=ids.map(id=>[id,nodeLabel(id)]);
+  const lc=S.draft.lnk||{};
+  const add=`<div class="panel stack"><div class="eyebrow">畫一條線：誰提供什麼給誰</div><div class="form"><div class="side2">${fld("lnk",{k:"from",t:"sel",l:"提供方",req:1,o:nd},lc,!op)}${fld("lnk",{k:"to",t:"sel",l:"需要方",req:1,o:nd},lc,!op)}</div>
+    ${fld("lnk",{k:"what",t:"chips",l:"提供什麼（可複選）",o:NET_WHAT},lc,!op)}${fld("lnk",{k:"power",t:"text",l:"電從哪裡來",ph:"例如：門市儲能、居民電動車 V2L"},lc,!op)}
+    <div class="side2">${fld("lnk",{k:"contact",t:"sel",l:"怎麼聯絡",req:1,o:O(NET_CONTACT)},lc,!op)}${fld("lnk",{k:"decider",t:"sel",l:"誰決定",req:1,o:O(NET_DECIDER)},lc,!op)}</div>
+    <div class="row"><button class="primary" data-act="netadd"${opDis("soc")}>加入互助網</button></div></div></div>`;
+  const list=links.length? links.map(l=>`<div class="prow"><span style="flex:1;min-width:200px"><b>${esc(nodeLabel(l.from))}</b> → <b>${esc(nodeLabel(l.to))}</b>：${esc((l.what||[]).join("、"))}<span class="muted small"> ｜電：${esc(l.power||"—")}｜聯絡：${esc(l.contact)}${l.contact.startsWith("手機")?" ⚠訊號有限":""}｜決定：${esc(l.decider)}</span></span><button class="small" data-act="netdel" data-id="${l.id}"${opDis("soc")}>刪除</button></div>`).join("") : `<div class="muted small">還沒有線。</div>`;
+  const cur=getDraft("net"), meas=cur.measures||[], sent=net.sent!=null;
+  const checks=`<div class="panel stack"><div class="eyebrow">畫完後檢查：哪一種人在這張網上找不到？</div>${MISSED.map(x=>`<div class="field"><label><b>${x.name}</b><span class="small muted">　${x.ex}</span></label><input data-d="net" data-f="m_${x.k}" placeholder="這張網上怎麼找到他們？找不到就寫「找不到」" value="${esc(cur["m_"+x.k] ?? (net.missed||{})[x.k] ?? "")}"${op?"":" disabled"}></div>`).join("")}
+    ${fld("net",{k:"measures",t:"chips",l:"已經安排的措施（可複選；這會影響「名冊外」的人能否被發現）",o:MEASURES.map(m=>m.t)},cur,!op)}
+    <div class="side2">${fld("net",{k:"weak",t:"sel",l:"如果停電不是三天而是三週，哪個節點最先撐不住？",req:1,o:ids.map(id=>[id,nodeLabel(id)])},cur,!op)}${fld("net",{k:"why",t:"text",l:"為什麼",ph:"一句話"},cur,!op)}</div>
+    <div class="row"><button class="primary" data-act="netsend"${opDis("soc")}>${sent?"更新檢查結果":"完成互助網與檢查"}</button></div>
+    ${sent? `<div class="warnbox"><b>系統估算（供對照）：三週最先撐不住的節點</b>${weakRank().map((x,i)=>`<div class="small">${i+1}. ${esc(nodeLabel(x.id))}：約 ${x.days>=99?"撐得住":fmt1(x.days)+" 天份"}</div>`).join("")}</div>`:""}</div>`;
+  return `<div class="stack"><div class="panel stack"><b>社區互助網</b>${netSVG(links,false)}<div class="stack" style="gap:2px">${list}</div></div>${add}${checks}</div>`;
+}
+/* ---------- 參演者外框 ---------- */
+
+function todoCount(g){
+  let n=0; SCARDS.filter(cardOn).forEach(sc=>sc.qs.filter(q=>q.g===g).forEach(q=>{ if(!qState(q).done) n++; }));
+  if(g==="gov") n+=missionList().filter(m=>mpipe(m).who==="gov").length;
+  return n;
+}
+
+
+/* ============================================================
+   版型：與 D1 一致（頂部狀態列、目標、主持人下一步、左右兩欄、「主控」抽屜、成果牆、手機頁）
+   ============================================================ */
+const TABS = {
+  soc:  [["card","決策"],["net","互助網"]],
+  tech: [["card","決策"],["mis","任務"],["dash","儀表板"]],
+  gov:  [["card","決策"],["auth","授權"]],
+  obs:  [["wall","戰情"]],
+};
+const DRAW_META = { stores:["sup","開場"], ev:["sup","2-B 後"], camp:["sup","2-B 後"], wx:["risk","2-B 後"], oil:["risk","2-B 後"], gen:["sup","2-B 後"], ext:["sup","2-B 後"] };
+const drawLock = id => { if(id==="stores") return ""; return seg()>=2? "" : "發出狀況卡 2-B 後"; };
+const noRun = () => S.ready? `<div class="panel warn">尚未建立場次。請主持人在「主控台」建立。</div>` : `<div class="panel muted">${WAITMSG}</div>`;
+function banners(){
+  let b="";
+  if(!S.hasDb) b+=`<div class="banner">連不上雲端資料庫。請確認網路連線；若持續出現，請主持人檢查 Firebase 設定。</div>`;
+  if(S.hasDb && window.__DB_MODE==="local") b+=`<div class="banner" style="border-color:var(--tech)">單機模式：沒有連上雲端資料庫，資料只存在這台裝置。可用「換組／加一組」一個人輪流操作各組；同一個瀏覽器開多個分頁也會同步。</div>`;
+  if(S.writeErr) b+=`<div class="banner">${esc(S.writeErr)}</div>`;
+  if(S.stale) b+=`<div class="banner">資料暫時連不上，畫面可能不是最新狀態。</div>`;
+  return b;
+}
+function untilNext(T){ const s=seg(); if(s<1||s>=4) return ""; const g=SEGS[s], nx=SEGS[s+1], left=g.s1-T; return left>0? `距離 ${hm(g.s1)} ${nx.name} 還有 ${fmtSpan(left)}` : `${nx.name}的時間到了`; }
+const durM = m => { const t=Math.max(0,Math.floor(m*60)), h=Math.floor(t/3600), mi=Math.floor(t%3600/60), se=t%60; return `${h}:${String(mi).padStart(2,"0")}:${String(se).padStart(2,"0")}`; };
+function topbar(){
+  const T=simNow(), cm=commState(T), c=S.ctl;
+  return `<div class="topbar" style="grid-template-columns:minmax(0,1fr) auto auto auto"><div><div class="eyebrow">URBAN ENERGY OASIS · D2 · <a href="#" class="muted">回首頁</a></div><h1 style="font-family:var(--f-story);font-size:26px;font-weight:900">第二階段推演：多點串聯社區互助</h1></div>
+    <div class="lampbox"><span class="eyebrow">情勢燈號</span><span class="v"><i class="bulb" style="color:var(--orange)"></i>橙燈固定</span></div>
+    <div class="lampbox"><span class="eyebrow">通訊狀態條</span><span class="v"><i class="bulb" style="color:${cm.c}"></i>${esc(cm.t)}</span></div>
+    <div class="bigclock"><span class="eyebrow">現在時間</span><span class="t" data-live="clock">${hmd(T)}</span><span class="muted small" data-live="untilnext">${untilNext(T)}</span></div></div>`;
+}
+function goalHTML(big){
+  const T=simNow(), left=T_END-T, M=metrics();
+  return `<div class="goal ${big?"big":""}"><div class="goal-main"><span class="eyebrow">第二階段目標</span><b>串起三區，撐到第二日 17:30</b><span class="small muted">斷電後第 6～24 小時；門市、居民、里長、醫院一起撐住維生用電</span></div>
+    <div class="goal-cd"><span class="eyebrow">${left>0?"距 17:30 還有":"第二階段"}</span><b class="num" data-live="countdown">${left>0? durM(left):"已結束"}</b></div>
+    <div class="goal-st"><span>居家維生供電 ${pct(M.homeCov)}</span><span>${seg()>=2? (blackActive()? "黑市未處理":"黑市已處理") : "以電易物 "+pct(M.pt.p)}</span></div>
+    <div class="goal-prog">${SEGS.map((g,i)=>`<span class="gp ${i<S.ctl.seg?"done":i===S.ctl.seg?"cur":""}">${["①","②","③","④","⑤"][i]} ${g.name}</span>`).join("")}</div></div>`;
+}
+function endHTML(big){
+  if(seg()<4) return "";
+  const M=metrics(), R=sim(), mt=(k,v,sub,cls)=>`<div><span class="eyebrow">${k}</span><b class="num ${cls||""}" style="font-size:${big?24:19}px">${v}</b><span class="small muted">${sub}</span></div>`;
+  return `<div class="endbox ${big?"big":""}"><div class="eyebrow">第二階段成果（第二日 17:30）</div><b class="et">${M.homeCov>=.8? "✓ 維生用電大致接住":"✗ 仍有維生需求缺電"}：居家維生供電 ${pct(M.homeCov)}</b>
+    <div class="endgrid">${mt("以電易物動員",pct(M.pt.p),`約 ${fmt1(M.mob)} 度，已送出 ${fmt1(M.usedRes)} 度`,M.ruleOk?"ok":"bad")}${mt("黑市",M.blackSeen? (M.black?"已處理":"未處理"):"尚未發生","",M.black?"ok":M.blackSeen?"bad":"")}${mt("名冊內／外供電",pct(M.roster)+"／"+pct(M.nonroster),"名冊外多半被遺漏",M.nonroster<.5?"warn":"ok")}${mt("說清楚前提的支援",M.full+"／"+M.ms,M.gaps? M.gaps+" 項靠事後追認":"含安全條件與授權",M.ms&&M.full===M.ms?"ok":"warn")}${mt("夜間接手",esc(M.handover||"未安排"),"關懷站 20:00 關門後",M.handover&&M.handover!=="尚未安排"?"ok":"bad")}${mt("大同醫院／基地台",pct(M.hospCov)+"／"+(R.cellOn<1e9? pct(M.cellCov):"未救"),"關鍵負載供電率","")}</div></div>`;
+}
+function balHTML(big){
+  const R=sim(), T=simNow(), M=metrics(), ok=M.homeCov>=.8;
+  const dark=R.nodes.filter(n=>isKnown(n.id,T) && n.unmet>0.5 && n.kind!=="store").slice(0,6);
+  return `<div class="bal ${ok?"ok":"bad"} ${big?"bigbal":""}"><div class="bal-head"><div><div class="eyebrow">居家維生用電（到 17:30 的預測）</div><div class="verdict">${ok? "大致接得住":"仍有維生需求缺電"}</div></div><div class="bal-num"><b>${pct(M.homeCov)}</b><span>居家維生供電率</span></div></div>
+    <div class="unmet">${dark.map(n=>`<span>✗ ${esc(n.name.replace(/（.*$/,"").replace("居家維生器材：","居家・"))} 缺 ${fmt1(n.unmet)} 度</span>`).join("")||`<span class="hid">目前沒有看得見的缺口</span>`}</div></div>`;
+}
+function holdHTML(host){
+  const c=S.ctl; if(!c) return "";
+  const pb = host? `<button class="${c.pausedAt?"primary":""}" data-act="pause">${c.pausedAt?"▶ 繼續":"⏸ 暫停時間"}</button>` : "";
+  if(c.seg===0 && host) return "";
+  if(c.seg===0) return `<div class="holdbar"><div><b>⏸ 時間停在 23:30</b>・情境引導中</div><div>等主持人發出狀況卡 2-A，時間開始走</div></div>`;
+  if(c.seg>=1 && c.seg<=3){ const g=SEGS[c.seg], r=Math.round((g.s1-g.s0)/g.real);
+    return `<div class="holdbar ${c.pausedAt?"":"run"}"><div><b>${c.pausedAt?"⏸ 時間暫停中":"▶ 時間在走"}</b>・${esc(g.name)}（${g.live}）</div><div class="small">現場約 1 分鐘＝情境 ${r} 分鐘${host?"；討論久時可暫停":""}</div>${pb}</div>`; }
+  return "";
+}
+function drawChips(){
+  return `<div class="chips">${DRAWS.map(def=>{ const d=DR(def.id), m=DRAW_META[def.id]||["sup",""]; return `<span class="chip ${m[0]}"><span class="dim">${esc(def.short)}</span>${d.drawn? `<b>${esc(d.l)}</b>`:`<span class="q">？</span>`}</span>`; }).join("")}</div>`;
+}
+function drawBoard(compact){
+  return `<div class="drawgrid ${compact?"compact":""}">${DRAWS.map(def=>{ const d=DR(def.id), rolling=S.rolling===def.id, m=DRAW_META[def.id]||["sup",""];
+    return `<div class="dcard ${m[0]} ${rolling?"rolling":""} ${S.flash===def.id?"flash":""}"><div class="row between"><span class="sidetag ${m[0]}">${m[0]==="sup"?"供給":m[0]==="dem"?"需求":"風險"}</span><span class="dim small num">${m[1]}</span></div><b>${esc(def.name)}</b>
+      <div class="res ${!d.drawn&&!rolling?"q":""}" data-roll="${def.id}">${rolling? esc(def.opts[0].l) : d.drawn? esc(d.l) : "？"}</div>
+      ${!d.drawn&&!rolling? (drawLock(def.id)? `<span class="small dim">🔒 ${esc(drawLock(def.id))}</span>` : `<button class="primary" data-act="draw" data-id="${def.id}"${dis(!!S.rolling,"正在抽另一支籤")}>抽籤</button>`):""}</div>`; }).join("")}</div>`;
+}
+/* ---------- 主控抽屜（同 D1：換段、暫停、重抽、備用卡、交鋒題、參數、匯出、場次） ---------- */
+function drawer(){
+  const c=S.ctl, started=c.seg>=0, left=realLeft(), cf=S.draft.cfg||{};
+  return `<aside class="drawer" aria-label="主控面板"><div class="row between"><h2 style="font-size:18px">主控</h2><button data-act="drawer">關閉</button></div>
+    <section><div class="small">目前：<b>${c.seg<0?"前置設定":esc(SEGS[c.seg].name)}</b>${c.pausedAt?"（暫停）":""}${left!=null?`・剩 <span class="num" data-live="hostleft">${dur(left)}</span>`:""}</div>
+      <div class="row"><button data-act="seg" data-to="${c.seg-1}"${dis(!started,"還沒開始")}>上一段</button><button class="primary" data-act="seg" data-to="${c.seg+1}"${dis(c.seg>=SEGS.length-1,"最後一段")}>${c.seg<0?"開始":"下一段："+esc(SEGS[c.seg+1]?.name||"—")}</button><button data-act="pause"${dis(!started,"還沒開始")}>${c.pausedAt?"繼續":"暫停"}</button></div></section>
+    <section><div class="eyebrow">重抽</div>${DRAWS.filter(d=>DR(d.id).drawn).map(d=>`<div class="row between small"><span>${esc(d.name)}：<b>${esc(DR(d.id).l)}</b></span><button data-act="undraw" data-id="${d.id}">清除</button></div>`).join("")||`<span class="muted small">尚未抽籤</span>`}</section>
+    <section><div class="eyebrow">備用卡</div>${SCARDS.filter(s=>s.kind==="spare").map(s=>`<button style="text-align:left" data-act="inject" data-id="${s.id}"${dis(!started,"開始後才能發布")}>${injected(s.id)?"✓ ":""}${esc(s.title)}　${esc(s.sub)} <span class="dim small">${esc(s.suggest)}</span></button>`).join("")}</section>
+    <section><div class="eyebrow">交鋒題</div>${CLASHES.map((q,i)=>`<button style="text-align:left;${c.clash===i?"border-color:var(--yellow)":""}" data-act="clash" data-i="${i}">${i+1}. ${esc(q)}</button>`).join("")}<button data-act="clash" data-i="-1"${dis(c.clash==null,"沒有顯示中")}>收起交鋒題</button></section>
+    <section><div class="eyebrow">回溯修正（控制組）</div><div class="row"><button data-act="${c.linkAt!=null?"unlink":"link"}"${dis(c.seg<2&&c.linkAt==null,"狀況卡 2-B 之後")}>${c.linkAt!=null?"撤回「完成連結」":"宣布五家門市完成連結"}</button><button data-act="d1clear">清除 D1 繼承</button></div></section>
+    <section><div class="eyebrow">推演設定值（手冊沒給的數字，待研究團隊確認）</div>${Object.keys(CFG_DEF).map(k=>`<div class="prow"><span style="flex:1" class="small">${esc(CFG_LABEL[k][0])}<span class="muted">　${esc(CFG_LABEL[k][1])}</span></span><input type="number" step="0.1" min="0" style="width:90px" data-d="cfg" data-f="${k}" value="${esc(cf[k] ?? cfg(k))}"></div>`).join("")}<div class="row"><button class="primary" data-act="cfgset">套用</button><button data-act="cfgreset">全部還原</button></div></section>
+    <section><div class="eyebrow">匯出</div><div class="row"><button data-act="export" data-f="csv">CSV</button><button data-act="export" data-f="json">JSON</button></div></section>
+    <section><div class="eyebrow">場次</div><div class="row"><input id="newname" placeholder="新場次名稱" style="flex:1;width:auto"><button data-act="create"${dis(S.busy,"建立中")}>建立</button></div>
+      ${S.runs.map(r=>`<div class="row between small"><span>${esc(r.name)} <span class="dim num">${new Date(r.createdAt).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})}</span></span>${r.id===S.rid?`<span class="ok">使用中</span>`:`<button data-act="pickrun" data-id="${r.id}">切換</button>`}</div>`).join("")}</section></aside>`;
+}
+/* ---------- 主控台 ---------- */
+function viewConsole(){
+  if(!S.hasDb) return `${banners()}<div class="landing">${noRun()}</div>`;
+  if(!S.rid || !S.ctl) return `${banners()}<div class="landing"><h1>建立場次</h1><div class="row" style="max-width:560px"><input id="newname" value="12/10 D2" style="flex:1;width:auto"><button class="primary" data-act="create"${dis(S.busy,"建立中")}>${S.busy?"建立中…":"建立場次"}</button></div>${S.runs.length?`<div class="stack" style="max-width:560px"><div class="eyebrow">或切換到既有場次</div>${S.runs.slice(0,8).map(r=>`<div class="row between"><span>${esc(r.name)}</span><button class="small" data-act="pickrun" data-id="${r.id}">切換</button></div>`).join("")}</div>`:""}<a href="#" class="muted small">← 回首頁</a></div>`;
+  const c=S.ctl, T=simNow();
+  if(c.seg<0) return `${banners()}<div class="stack" style="max-width:1100px;margin:0 auto">
+    <div class="row between"><div><div class="eyebrow">主控台・<a href="#" class="muted">回首頁</a></div><h1 style="font-family:var(--f-story);font-size:32px">${esc(c.name)}</h1></div><button class="primary" data-act="seg" data-to="0">開始：第一日 23:30</button></div>
+    ${hostCoachHTML()}
+    <div class="panel stack"><div class="eyebrow">操作手機</div><div class="grpstat">${GKEYS.map(g=>`<div style="color:${GROUPS[g].color}"><b>${GROUPS[g].name}</b><div style="color:var(--fg)">${S.ops[g]? esc(S.ops[g].name) : `<span class="warn">尚未指定</span>`}</div></div>`).join("")}</div></div>
+    ${d1Panel()}<div class="stack"><div class="eyebrow">抽籤</div>${drawBoard(false)}</div></div>${S.drawer?drawer():""}<button class="fab" data-act="drawer">主控</button>`;
+  return `${banners()}${topbar()}
+    <div style="margin-bottom:12px">${turnBar(true)}</div><div style="margin-bottom:12px">${holdHTML(true)}</div><div style="margin-bottom:12px">${goalHTML(true)}</div>${endHTML(true)?`<div style="margin-bottom:12px">${endHTML(true)}</div>`:""}
+    <div style="margin-bottom:12px">${hostCoachHTML()}</div>
+    <div class="console"><div class="stack">${balHTML(true)}${drawBoard(true)}${nodesBoard(T)}${timelineBoard(T)}</div><div class="stack">${verdictQueue()}${qBoard()}${d1Panel()}${groupStatus()}</div></div>
+    <button class="fab" data-act="drawer">主控</button>${S.drawer?drawer():""}`;
+}
+/* ---------- 成果牆（副螢幕）：同 D1，成果隨討論即時累積 ---------- */
+function stuckTally(){ const t={}; STUCK.forEach(k=>t[k]=0); Object.values(S.ctl.verdicts||{}).forEach(v=>{ if(v.v!=="可行" && t[v.tag]!=null) t[v.tag]++; }); Object.values(ST("gov").auths||{}).forEach(a=>{ if(a.ok===false) t["授權"]++; }); return t; }
+function techListHTML(){
+  const ms=missionList(), R=sim(); if(!ms.length) return `<p class="muted small">技術組尚未提出任何做法。</p>`;
+  return `<div class="tablewrap"><table><thead><tr><th>電從哪裡來 → 送去哪裡</th><th>做法</th><th>安全條件</th><th>規則／法規</th><th>判定</th><th>授權</th><th>狀態</th></tr></thead><tbody>${ms.map(m=>{ const pp=mpipe(m), vd=S.ctl.verdicts?.[m.id], au=ST("gov").auths?.[m.id], got=R.rec.filter(t=>t.mid===m.id).reduce((s,t)=>s+t.got,0);
+    return `<tr><td><b>${esc(srcLabel(m.src))}</b> → ${esc(nodeLabel(m.dst))}<div class="small muted">${m.trips} 趟・共 ${m.kwh} 度${pp.ok?"・送達 "+fmt1(got)+" 度":""}</div></td><td>${esc(METHODS[m.method].name.replace(/（.*$/,""))}</td><td class="small">${(m.safe||[]).map(esc).join("、")||"—"}</td><td class="small">${esc(m.rule||"—")}<br>${esc(m.law||"—")}</td><td>${vd? `<b class="${vd.v==="可行"?"ok":vd.v==="不可行"?"bad":"warn"}">${esc(vd.v)}</b>${vd.tag?`<div class="small muted">卡在${esc(vd.tag)}</div>`:""}`:`<span class="dim">待判定</span>`}</td><td class="small">${needAuth(m)? (au? (au.ok===false?`<span class="bad">不授權</span>`:esc(au.liab+"・"+au.how)) : `<span class="dim">待授權</span>`) : "—"}</td><td>${pp.stuck?`<span class="bad">卡在${esc(pp.stuck)}</span>`:pp.ok?`<span class="ok">${hmd(pp.first)} 起</span>`:`<span class="warn">${esc(pp.steps.find(x=>x.st==="wait")?.label||"進行中")}</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function tradeHTML(){
+  const r=A("2A-1"), sell=A("2A-3"), M=metrics();
+  return `<div class="stack" style="gap:6px"><div>${r? `<b>${RULE_NAME[r.rule]||"未選"}</b>｜登記：${esc(r.reg||"—")}｜監督：${esc(r.mon||"—")}｜門市損失由：${esc(r.comp||"—")}${r.ex?`<div class="small muted">${esc(r.ex)}</div>`:""}` : `<span class="muted">社會組尚未決定規則</span>`}</div>
+    <div class="small">售電立場：${esc(sell?.sell||"（治理組未表態）")}${sell?.liab? "・出事由："+esc(sell.liab):""}</div>
+    <div class="small">黑市：${M.blackSeen? (M.black? `已處理（秩序：${esc(A("2B-1")?.order||"")}；專區：${esc(A("2B-2")?.zone||"")}）`:"尚未處理") : "尚未發生"}</div></div>`;
+}
+function recsHTML(){
+  const recs=SCARDS.filter(cardOn).flatMap(sc=>sc.qs.filter(q=>!q.task&&!q.net).map(q=>({ sc, q, a:A(q.id) })));
+  if(!recs.length) return `<p class="muted small">尚無狀況卡。</p>`;
+  return `<div class="tablewrap"><table><thead><tr><th>卡</th><th>組</th><th>題目</th><th>回答</th><th>時間</th></tr></thead><tbody>${recs.map(({sc,q,a})=>`<tr><td>${esc(sc.title.replace(/^.*卡 /,""))}</td><td>${gtag(q.g)}</td><td>${esc(q.text)}</td><td>${a?.sent!=null? ansText(q,a) : "—"}</td><td class="num">${a?.sent!=null? hm(a.sent):""}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function viewWall(){
+  if(!S.rid || !S.ctl) return `<div class="landing">${banners()}${noRun()}</div>`;
+  const c=S.ctl, tally=stuckTally(), M=metrics(), net=ST("soc").net||{}, c3=d3Carry();
+  return `${banners()}<div class="stack">
+    <div class="row between"><div><div class="eyebrow">副螢幕・<a href="#" class="muted">回首頁</a></div><h1 style="font-family:var(--f-story);font-size:26px">成果牆</h1></div><span class="pill num" data-live="clock">${hmd(simNow())}</span></div>
+    ${drawChips()}
+    <div class="stats">${STUCK.map(t=>`<div class="stat"><div class="n" style="color:var(--orange)">${tally[t]||0}</div><div class="muted small">卡在${t}</div></div>`).join("")}</div>
+    ${endHTML(true)}
+    <div class="console"><div class="stack">
+      <div class="panel stack"><div class="eyebrow">技術準備清單（資源卡配對）</div>${techListHTML()}</div>
+      <div class="panel stack"><div class="eyebrow">以電易物的初步作業程序</div>${tradeHTML()}</div>
+      <div class="panel stack"><div class="eyebrow">社區互助網</div>${netSVG(net.links||[],true)}${MISSED.map(x=>`<div class="small"><b>${x.name}</b>：${esc((net.missed||{})[x.k]||"（未檢查）")}</div>`).join("")}${net.weak?`<div class="small"><b>三週撐不住的第一個節點</b>：${esc(nodeLabel(net.weak))}${net.why?"（"+esc(net.why)+"）":""}</div>`:""}</div>
+      <div class="panel stack"><div class="eyebrow">決策紀錄</div>${recsHTML()}</div></div>
+      <div class="stack">${d1CardHTML(false)}${particBlock()}${resBoard()}
+        <div class="panel stack"><div class="eyebrow">交給第三階段（調度欄）</div><div class="small">門市撐住社區後，還可向外輸出約 <b class="num">${c3.spare}</b> 度</div><div class="small dim">不能放掉的底線</div>${c3.floors.map(f=>`<div class="small">・${esc(f)}</div>`).join("")||`<div class="small muted">（無）</div>`}${c3.stuck.length?`<div class="small dim">卡關資源卡</div>${c3.stuck.map(f=>`<div class="small bad">・${esc(f)}</div>`).join("")}`:""}</div></div></div></div>${foot.replace('<p class="foot">','<p class="foot">')}`;
+}
+/* 手機「戰情」與觀察用：狀態板 */
+function boardHTML(){
+  const c=S.ctl; if(!c) return noRun(); const T=simNow();
+  if(c.seg<0) return `<div class="stack"><div class="panel muted">等待主持人開始</div>${d1CardHTML(false)}</div>`;
+  return `<div class="stack">${balHTML(false)}${nodesBoard(T)}${timelineBoard(T)}${qBoard()}${newsBox(T)}${particBlock()}${resBoard()}</div>`;
+}
+/* ---------- 各組手機 ---------- */
+function coachList(g){
+  const c=S.ctl, out=[]; if(!c||c.seg<0) return out;
+  const top=hostSteps().filter(s=>!s.opt)[0];
+  if(top && top.who===g) out.push({ id:"flow", title:top.t, text:top.say||"", tab:top.tab||TABS[g][0][0], top:true });
+  SCARDS.filter(cardOn).forEach(sc=>sc.qs.filter(q=>q.g===g).forEach(q=>{ if(!qState(q).done && !(top&&top.qid===q.id)) out.push({ id:"q-"+q.id, title:"回答"+sc.title, text:q.text, tab:q.task? (q.id==="2B-3"?"dash":"mis") : q.net? "net":"card" }); }));
+  if(g==="gov") missionList().filter(m=>mpipe(m).who==="gov").forEach(m=>out.push({ id:"auth-"+m.id, title:"授權："+srcLabel(m.src)+" → "+nodeLabel(m.dst), text:"技術判定後，需要治理組決定誰授權、出事誰負責。", tab:"auth" }));
+  if(c.clash!=null && !ST(g).clashAns?.[c.clash]?.text) out.push({ id:"clash-"+c.clash, title:"交鋒題：請回答", text:CLASHES[c.clash], tab:"card" });
+  return out;
+}
+function coachHTML(g){
+  const c=S.ctl; if(!c||c.seg<0) return "";
+  if(g==="obs") return `<div class="coachbox idle"><b>目前不用操作</b><div class="small muted">看主螢幕，參與討論。</div></div>`;
+  if(!isOp(g)) return `<div class="coachbox idle"><b>你只能看</b><div class="small muted">看主螢幕，參與討論。</div></div>`;
+  const list=coachList(g); if(!list.length) return `<div class="coachbox idle"><b>✓ 目前沒有要你決定的事</b><div class="small muted">看主螢幕，等主持人點名。</div></div>`;
+  const [top,...rest]=list;
+  return `<div class="coachbox"><div class="eyebrow" style="color:var(--yellow)">${top.top?"輪到你":"接著輪到你"}・${GROUPS[g].name}</div><b class="ct">${esc(top.title)}</b><div class="small">${esc(top.text)}</div><div class="row"><button class="primary" data-act="coachgo" data-tab="${top.tab}">帶我去</button>${rest.length?`<span class="small muted">之後還有：${rest.slice(0,3).map(x=>esc(x.title)).join("、")}${rest.length>3?"…":""}</span>`:""}</div></div>`;
+}
+function viewPlay(){
+  if(!S.rid || !S.ctl) return `<div class="landing">${banners()}<h1>進入</h1>${noRun()}</div>`;
+  const g=myG(); if(!g) return joinView();
+  const tabs=TABS[g]; if(!tabs.some(t=>t[0]===S.tab)) S.tab=tabs[0][0];
+  const c=S.ctl, op=g==="obs"||isOp(g), cm=commState(simNow()), mine=GKEYS.filter(isOp);
+  const badge={}; if(g!=="obs"&&op){ badge.card=todoCount(g)-(g==="gov"? missionList().filter(m=>mpipe(m).who==="gov").length:0); if(g==="gov") badge.auth=missionList().filter(m=>mpipe(m).who==="gov").length; }
+  let body;
+  if(c.seg<0) body=`<div class="panel">等待主持人開始</div>`;
+  else body = ({ card:()=>cardTab(g), mis:misTab, dash:dashTab, auth:authTab, net:netTab, wall:boardHTML })[S.tab](g);
+  return `<div class="wrap">${banners()}
+    <div class="hud"><div class="stack" style="gap:1px"><span class="eyebrow">現在時間</span><span class="clock" data-live="clock">${hmd(simNow())}</span><span class="small muted" data-live="untilnext">${untilNext(simNow())}</span></div><span class="pill"><i class="bulb" style="color:${cm.c};width:9px;height:9px;box-shadow:none"></i>通訊 ${esc(cm.t)}</span>
+      ${mine.length>1? mine.map(k=>`<button class="pill ${k===g?"sel":""}" data-act="switchg" data-g="${k}" style="padding:4px 12px">${GROUPS[k].name}</button>`).join("") : `<span class="pill">${g==="obs"?"觀看":gtag(g)}・${esc(S.me.name)}</span>`}
+      <div class="hudhold">${holdHTML(false)}</div><button class="pill" data-act="leave" style="padding:3px 10px">換組／加一組</button><div style="width:100%">${turnBar(false,g)}</div></div>
+    ${g!=="obs" && !op ? `<div class="ro"><span>目前由 <b>${esc(S.ops[g]?.name||"—")}</b> 操作${GROUPS[g].name}，你只能看。</span><button data-act="takeover">接手操作</button></div>`:""}
+    ${endHTML(false)}${c.seg>=0? goalHTML(false):""}${c.seg>=0? balHTML(false):""}${c.seg>=0? drawChips():""}${coachHTML(g)}
+    <div class="tabs n${tabs.length}" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" class="${S.tab===k?"on":""}" data-act="tab" data-v="${k}">${l}${badge[k]&&op?`<span class="badge">${badge[k]}</span>`:""}</button>`).join("")}</div>
+    ${body}<div class="row" style="justify-content:center"><button class="small" data-act="leave" style="padding:4px 10px">換組別</button></div>${foot}</div>`;
+}
+function joinView(){
+  return `<div class="landing" style="max-width:620px">${banners()}
+    <h1 style="font-size:clamp(28px,6vw,40px)">選擇你的組別</h1>
+    ${GKEYS.some(isOp)?`<div class="panel stack"><div class="eyebrow">這支裝置已經在操作，點一下直接進入</div><div class="row">${GKEYS.filter(isOp).map(g=>`<button class="primary" data-act="resumeg" data-g="${g}">進入${GROUPS[g].name}</button>`).join("")}</div><span class="small muted">要多扮演一組，在下面選另一組後按「進入」。</span></div>`:""}
+    <form class="panel form" data-form="join">
+      <div class="field"><label for="j-name">名字</label><input id="j-name" maxlength="20" autocomplete="off" value="${esc(S.draft.name||"")}"></div>
+      <div class="stack" style="gap:8px">${GKEYS.map(g=>`<label class="role" style="cursor:pointer;grid-template-columns:auto 1fr;align-items:center;gap:10px"><input type="radio" name="j-group" value="${g}" ${S.draft.jg===g?"checked":""} style="width:auto;margin:0"><span><b class="${GROUPS[g].cls}">${GROUPS[g].name}操作手機</b><br><span class="small muted">${isOp(g)?`<span class="ok">這支裝置已在操作（可切換）</span>`:S.ops[g]?`目前：${esc(S.ops[g].name)}（選了會接手）`:"尚無人操作"}</span></span></label>`).join("")}
+        <label class="role" style="cursor:pointer;grid-template-columns:auto 1fr;align-items:center;gap:10px"><input type="radio" name="j-group" value="obs" ${S.draft.jg==="obs"?"checked":""} style="width:auto;margin:0"><span><b>只看，不操作</b></span></label></div>
+      <div><button class="primary" type="submit"${dis(!S.hasDb,"連不上雲端")}>進入</button></div>
+    </form></div>`;
+}
+
+/* ---------- 三區節點（此刻）：一眼看懂有沒有電、還能撐多久 ---------- */
+const fmtSpan = m => { m=Math.max(0,Math.round(m)); const h=Math.floor(m/60), mi=m%60; return h? `${h} 小時${mi? " "+mi+" 分":""}` : `${mi} 分`; };
+function nodeState(n,T){
+  const R=sim(), Tf=clamp(Math.floor(T),0,T_END-1), active=m=> n.kind==="store"? n.load>0 : loadAt(n,m,R.ctx)>0;
+  const need=active(Tf), c=n.cov[Tf]; let until=null, back=null, startM=null;
+  for(let m=Tf;m<T_END;m++){ if(active(m) && n.cov[m]<.98){ until=m; break; } }
+  if(c<.98) for(let m=Tf;m<T_END;m++){ if(active(m) && n.cov[m]>=.98){ back=m; break; } }
+  if(!need) for(let m=Tf;m<T_END;m++){ if(active(m)){ startM=m; break; } }
+  let k, label, line;
+  if(!need){ k="idle"; label="待命"; line= startM!=null? `${hmd(startM)} 起需要用電，${n.cov[startM]<.98? "<b class=\"bad\">目前沒有足夠的電源</b>" : "目前已有電源"}` : "目前不需要用電"; }
+  else if(c>=.98){ if(until==null){ k="ok"; label="✓ 有電"; line="電夠，可以撐到 17:30"; } else if(until-Tf<=120){ k="soon"; label="⚠ 快沒電"; line=`約 <b class="warn">${hmd(until)}</b> 會熄（還能撐 ${fmtSpan(until-Tf)}）`; } else { k="ok"; label="✓ 有電"; line=`可以撐到約 ${hmd(until)}（還有 ${fmtSpan(until-Tf)}）`; } }
+  else if(c>.02){ k="part"; label="供電不足"; line= back!=null? `只供到 ${pct(c)}；${hmd(back)} 起才夠` : `只供到 ${pct(c)}，之後也補不起來`; }
+  else { k="dark"; label="✕ 停擺"; line= back!=null? `<b class="bad">現在沒有電</b>，${hmd(back)} 起才會有電` : `<b class="bad">現在沒有電，目前也沒有任何電源要送來</b>`; }
+  return { k, label, line, need, c };
+}
+function nodeCard(n,T){
+  const st=nodeState(n,T), R=sim(); let bar, sub, col={ ok:"var(--green)", soon:"var(--orange)", part:"var(--yellow)", dark:"var(--red)", idle:"var(--dim)" }[st.k];
+  if(n.kind==="store"){ const b=bufAt(n,T), mx=Math.max(n.cap,b,.1), v=R.v, feed= n.idx===0? Math.min(v.homeKw*(v.homeQty? v.homeServed/v.homeQty:0), loadAt(R.N.h1,Math.floor(T),R.ctx)) : 0;
+    bar=b/mx; sub=`儲能 <b class="num">${fmt1(b)}</b>／${fmt1(mx)} 度・自己用電 ${fmt1(n.load)} kW${feed>0.05?`・另供居家維生 ${fmt1(feed)} kW`:""}`; }
+  else { const L=loadAt(n,Math.floor(T),R.ctx); bar= st.need? st.c : 0; sub= st.need? `需要 ${fmt1(L)} kW・目前供到 ${pct(st.c)}` : "尚未需要用電"; }
+  return `<div class="nd ${st.k}"><div class="row between"><b>${esc(n.name.replace("居家維生器材：","居家維生・"))}</b><span class="nstat ${st.k}">${st.label}</span></div><div class="nbar"><i style="width:${clamp(bar,0,1)*100}%;background:${col}"></i></div><div class="small muted">${sub}</div><div class="nline">${st.line}</div></div>`;
+}
+function nodesBoard(T){
+  const R=sim(), shown=R.nodes.filter(n=>isKnown(n.id,T)), hidden=R.nodes.filter(n=>!isKnown(n.id,T)&&n.kind!=="store");
+  const sts=shown.map(n=>nodeState(n,T)), cnt=k=>sts.filter(s=>s.k===k).length;
+  const stores=shown.filter(n=>n.kind==="store"), others=shown.filter(n=>n.kind!=="store");
+  return `<div class="panel stack"><div class="row between"><b>三區節點（此刻 ${hmd(T)}）</b><span class="small"><span class="ok">✓ 有電 ${cnt("ok")}</span>　<span class="warn">⚠ 快沒電 ${cnt("soon")+cnt("part")}</span>　<span class="bad">✕ 停擺 ${cnt("dark")}</span></span></div>
+    <div class="eyebrow">門市（靠儲能與屋頂光電）</div><div class="ndgrid">${stores.map(n=>nodeCard(n,T)).join("")}</div>
+    <div class="eyebrow">需要用電的地方</div><div class="ndgrid">${others.map(n=>nodeCard(n,T)).join("")}</div>
+    ${hidden.length? `<div class="unmet"><span class="hid">還有 ${hidden.length} 類需求尚未被看見（名冊外、失聯、未求援）</span></div>`:""}</div>`;
+}
+
+/* ---------- 現在輪到誰（依流程自動判斷，主持人與各組手機都看同一份） ---------- */
+function turnSlots(){
+  const st=hostSteps().filter(s=>!s.opt), now=st[0], nx=st.find(s=>now && s.who!==now.who);
+  return ["host","soc","tech","gov"].map(w=>{ const state= now&&now.who===w? "now" : nx&&nx.who===w? "next" : "idle"; const step= state==="now"? now : state==="next"? nx : null; return [w, step? step.t : "", state]; });
+}
+function turnBar(big,me){
+  if(!S.ctl || S.ctl.seg<0) return "";
+  return `<div class="turnbar ${big?"big":""}"><span class="tl-h">現在輪到</span>${turnSlots().map(([w,t,st])=>`<span class="tchip ${st} ${w===me?"me":""}">${gtag(w)} ${st==="now"? esc(t) : st==="next"? `<span class="dim">接著：</span>${esc(t)}` : "等待中"}${w===me?" <b>（就是你）</b>":""}</span>`).join("")}</div>`;
+}
+
+/* ============================================================
+   畫面：首頁、主持人主控台
+   ============================================================ */
+function viewLanding(){
+  return `<div class="landing">${banners()}
+    <div class="stack"><div class="eyebrow">URBAN ENERGY OASIS · D2</div><h1>第二階段推演：<br>多點串聯社區互助</h1>
+      ${S.rid? `<p class="muted">場次：<b>${esc(S.ctl?.name||S.rid)}</b></p>` : (S.ready?`<p class="warn">尚未建立場次</p>`:`<p class="muted">${WAITMSG}</p>`)}</div>
+    <div class="roles">
+      <a class="role main" href="#play"><span class="eyebrow">各組操作手機</span><b>社會組・技術組・治理組</b></a>
+      <a class="role" href="#console"><span class="eyebrow">主螢幕・主持人</span><b>主控台與抽籤</b></a>
+      <a class="role" href="#wall"><span class="eyebrow">副螢幕</span><b>成果牆</b></a>
+    </div>${foot}</div>`;
+}
+/* ---------- 主持人 ---------- */
+function suggestVerdict(m){
+  const safe=m.safe||[], miss=[], sk=srcKind(m.src);
+  if(m.rule==="規定不允許"||m.law==="法規不允許") return { v:"不可行", why:"現行規則或法規不允許，需先改規則", tag:"法規" };
+  if(m.method==="v2l") ["轉換開關隔離","保留回程電量"].forEach(x=>{ if(!safe.includes(x)) miss.push(x); });
+  if(m.method==="batt") ["防水接地","專人看守"].forEach(x=>{ if(!safe.includes(x)) miss.push(x); });
+  if(m.method==="wire"){ ["電工在場","轉換開關隔離"].forEach(x=>{ if(!safe.includes(x)) miss.push(x); }); if(!(m.who||[]).includes("台電")) miss.push("台電同意");
+    if(miss.length>=2) return { v:"不可行", why:"拉線缺少："+miss.join("、")+"（保護設定與《電業法》限制）", tag:"設備" }; }
+  if(["camp","moto","ev"].includes(sk) && !safe.includes("事前安全檢查")) miss.push("事前安全檢查");
+  if(miss.length) return { v:"有條件可行", why:"還需要："+miss.join("、"), tag:"設備" };
+  return { v:"可行", why:"條件齊全", tag:"" };
+}
+function d1PendList(){ const v=d1v(); const p=(v?.pend)||[]; if(!p.length) return ""; return `<div class="small"><span class="dim">D1 留下來、還沒答完的（接續討論）</span>${p.slice(0,6).map(x=>`<div>・${esc(x.kind)}${x.by&&GROUPS[x.by]?"（"+GROUPS[x.by].name+(x.to&&x.to!==x.by?"→"+GROUPS[x.to].name:"")+"）":""}：${esc(x.text)}</div>`).join("")}${p.length>6?`<div class="muted">… 共 ${p.length} 項</div>`:""}</div>`; }
+function d1Panel(){
+  const items=[ ...S.snaps.map(s=>({ kind:"snap", id:s.id, label:s.name, at:s.at })), ...S.live.filter(r=>r.v===3).map(r=>({ kind:"live", id:r.id, label:(r.name||"D1")+"・D1 資料庫場次", at:r.createdAt })) ].sort((a,b)=>b.at-a.at).slice(0,8);
+  const d=S.ctl.d1, pv=S.d1sum;
+  const list=items.length? items.map(it=>`<div class="prow"><span style="flex:1;min-width:200px"><b>${esc(it.label)}</b><span class="small muted">　${new Date(it.at).toLocaleString("zh-TW",{hour12:false})}</span></span><button class="small ${S.d1pick?.id===it.id?"sel":""}" data-act="d1load" data-kind="${it.kind}" data-id="${esc(it.id)}">${S.d1busy&&S.d1pick?.id===it.id?"讀取中…":"預覽"}</button></div>`).join("") : `<div class="muted small">還沒有可選的 D1 成果。請貼上 D1 匯出的 JSON，或確認 D1 與本頁共用同一個資料庫。</div>`;
+  const prev=pv? `<div class="panel stack" style="border-color:var(--yellow)"><div class="eyebrow">預覽：D1「${esc(pv.name)}」重播到 23:30</div>
+    <div>示範門市剩餘 <b class="num">${fmt1(pv.socKwh)}</b> 度（儲能 ${fmt1(pv.battKwh)}＋接著的外部電源 ${fmt1(pv.socKwh-pv.battKwh)}），目前負載 <b class="num">${fmt1(pv.kwNow)}</b> kW。${pv.darkFrom0!=null&&pv.darkFrom0<360? `<b class="bad"> ${hmD1(pv.darkFrom0)} 已耗盡。</b>`: pv.firstDark!=null? `<b class="warn"> 約 ${hmD1(pv.firstDark)} 全黑。</b>`:`<b class="ok"> 撐得到天亮。</b>`}</div>
+    <div class="small">營運模式：${esc(pv.modeName)}｜承諾：${(pv.commits||[]).map(c=>esc(c.kind)+" "+c.served+"／"+c.qty).join("、")||"無"}｜技術判定：${(pv.sources||[]).map(s=>esc(s.name.replace(/（.*$/,""))+"："+esc(s.verdict||"未提案")).join("、")||"無"}｜未解決 ${pv.pend.length} 項${pv.score!=null?"｜D1 分數 "+pv.score:""}</div>
+    <div class="row"><button class="primary" data-act="d1apply">接續這一場</button><button data-act="d1clearpv">取消</button></div></div>`:"";
+  const fx=d?.sum? (()=>{ const v=d1v(), f=d.fix||{}; return `<div class="panel stack"><div class="eyebrow">13:00–13:15 彙整補正：和現場成果牆對不起來時可修正</div><div class="side2">${[["socKwh","示範門市剩餘（度）",v.socKwh],["commitKw","門市承諾負載（kW）",v.commitKw],["tierKw","一級負載（kW）",v.tierKw],["homeKw","居家維生承諾（kW）",v.homeKw]].map(([k,l,x])=>`<div class="field"><label>${l}</label><input type="number" step="0.1" min="0" data-d="d1fix" data-f="${k}" value="${esc(f[k]!=null? f[k] : fmt1(x))}"></div>`).join("")}</div><div class="row"><button class="primary" data-act="d1fix">套用修正</button><button data-act="d1fixclear">還原</button>${Object.keys(f).length?`<span class="pill warn">已修正</span>`:""}</div></div>`; })() : "";
+  return `<div class="panel stack"><div class="row between"><b>接續 D1 的結果</b>${d?.sum? `<span class="pill ok">已接續：${esc(d.sum.name)}</span>`:`<span class="pill warn">尚未接續（採手冊預設）</span>`}</div>
+    ${d1CardHTML(false)}${d1PendList()}
+    <div class="eyebrow">選一場 D1</div>${list}${S.d1err?`<div class="warnbox">${esc(S.d1err)}</div>`:""}${prev}
+    <details class="retbox"><summary>貼上 D1 匯出的 JSON</summary><textarea data-d="d1json" data-f="t" placeholder="在 D1 主控台按「匯出 JSON」，把整份內容貼在這裡" style="min-height:90px">${esc((S.draft.d1json||{}).t||"")}</textarea><div class="row"><button class="primary" data-act="d1import">匯入並預覽</button></div></details>${fx}</div>`;
+}
+
+
+function verdictQueue(){
+  const ms=missionList(), pend=ms.filter(m=>{ const v=S.ctl.verdicts?.[m.id]; return !v || (v.ver||1)!==(m.ver||1); }), done=ms.filter(m=>!pend.includes(m));
+  const card=(m,re)=>{ const sg=suggestVerdict(m), vd=S.ctl.verdicts?.[m.id], tk="vt"+m.id, dr=S.draft[tk]||{}, tag=dr.tag ?? (vd?.tag||sg.tag), hint=d1Hints(m.src);
+    return `<div class="card ${re?"":"need"}"><div class="row between"><b>${esc(srcLabel(m.src))} → ${esc(nodeLabel(m.dst))}</b><span class="pill">${esc(METHODS[m.method].name.replace(/（.*$/,""))}</span></div>
+      <div class="small muted">${m.trips} 趟・共 ${m.kwh} 度｜安全：${(m.safe||[]).map(esc).join("、")||"未寫"}｜${esc(m.rule||"規則未填")} ${esc(m.law||"法規未填")}｜同意：${(m.who||[]).map(esc).join("、")||"未寫"}${m.note?"｜"+esc(m.note):""}</div>
+      ${hint? `<div class="small warn">${hint}</div>`:""}<div class="small">系統建議：<b class="${sg.v==="可行"?"ok":sg.v==="不可行"?"bad":"warn"}">${sg.v}</b>　${esc(sg.why)}</div>
+      ${re&&vd? `<div class="small">目前判定：<b class="${vd.v==="可行"?"ok":vd.v==="不可行"?"bad":"warn"}">${esc(vd.v)}</b> ${hm(vd.at)}${vd.why?"｜"+esc(vd.why):""}${vd.tag?"｜卡在"+esc(vd.tag):""}</div>`:""}
+      <div class="tags"><span class="dim small">卡在</span>${STUCK.map(t=>`<button class="tg ${tag===t?"on":""}" data-act="vtag" data-id="${m.id}" data-v="${t}">${t}</button>`).join("")}</div>
+      <input data-d="${tk}" data-f="why" placeholder="判定說明（會顯示給技術組）" value="${esc(dr.why ?? vd?.why ?? sg.why)}">
+      <div class="verdictb">${VERDICTS.map(v=>`<button class="${vd?.v===v&&re?"on":""}" data-act="verdict" data-id="${m.id}" data-v="${v}">${v}</button>`).join("")}</div></div>`; };
+  return `<div class="panel stack"><div class="row between"><b>技術判定佇列</b><span class="pill ${pend.length?"warn":""}">${pend.length} 項待判定</span></div>${pend.map(m=>card(m,false)).join("")||`<div class="muted small">技術組提出任務後會出現在這裡。依設備、時間、安全、授權四項條件判定。</div>`}
+    ${done.length? `<details class="retbox"><summary>已判定（${done.length}）：需要時可改判</summary><div class="stack" style="margin-top:8px">${done.map(m=>card(m,true)).join("")}</div></details>`:""}</div>`;
+}
+function groupStatus(){
+  return `<div class="panel stack"><b>三組進度</b>${GKEYS.map(g=>{ const n=todoCount(g), o=S.ops[g]; return `<div class="prow"><span style="min-width:5em">${gtag(g)}</span><span style="flex:1" class="small">${o? "操作手機："+esc(o.name):"<span class='warn'>尚無操作手機</span>"}</span>${n? `<span class="pill warn">${n} 題待答</span>`:`<span class="pill ok">已答完</span>`}</div>`; }).join("")}</div>`;
+}
+
+
+/* ---------- 主持人下一步（仿 D1：一次一個大按鈕，依各組進度自動換下一步） ---------- */
+const SAY2 = {
+  d1:"請在下面「接續 D1 的結果」選一場 D1，按「預覽」，再按「接續這一場」。",
+  draw:"抽籤決定這一場的場景：三區釋放幾家門市、居民有幾台電動車與露營電源、明天天氣、柴油補給與外縣市支援何時到。",
+  join:"請各組代表打開網址，選「參演者手機」，輸入名字並選自己的組別。",
+  start:"都準備好了。按下去之後，主螢幕推進到第一日 23:30，宣布轉為橙燈固定。",
+  read:"鏡頭回到第一階段的那家全家門市，時間是第一日 23:30。主電網仍然全面中斷，攻擊還在持續。門市的儲能快見底了，但附近居民的手上有電。一家門市撐不起整個社區：門市需要居民，居民也需要門市。",
+  card2A:"狀況卡 2-A：門市電快用完，居民手上卻有電。發出後時間開始走。請先請技術組示範，再請社會組、治理組回應；討論久時可以暫停時間。",
+  tech2A:"請技術組上台示範：居民的露營電源、電動機車電池與電動車，能不能安全接進門市？需要什麼設備與條件？到「任務」提出做法。",
+  judge:"技術判定員（你）依設備、時間、安全、授權四項條件判定：可行、有條件可行或不可行。可以先看系統建議。",
+  soc2A:"請社會組回答：以電易物要採 A 點數制、B 固定兌換或 C 無償互助？誰登記、誰監督、門市損失誰補？",
+  gov2A:"請治理組針對社會組剛才決定的規則評論：這樣做是否構成售電（《電業法》第 69、72 條）？出事由誰負責？",
+  card2B:"狀況卡 2-B：插座黑市與被拔掉的製氧機。日出了，光電開始回充。大同醫院柴油補給延誤，需要外部電力支援部分關鍵負載。",
+  link:"控制組宣布：三區已有五家門市完成連結，聚合商的儀表板開始看得見各店的剩餘電量。",
+  gov2B:"請治理組回答：現場秩序由誰維持？警察、區公所、里服務關懷站與門市之間如何分工？",
+  soc2B:"請社會組回答：如何設立維生用電專區？區公所的維生器材使用者名冊能不能提供給門市？",
+  tech2B:"請技術組以聚合儀表板示範各店餘電如何調度，能不能支援市立大同醫院的部分關鍵負載？能支援多少、多久？",
+  core:"進入核心議題：第 24 小時，畫出第二階段推演：多點串聯社區互助。先由技術組說明電力分布（5 分鐘），社會組畫互助網（10 分鐘），再由治理組、技術組補充與交叉提問（10 分鐘）。",
+  techC:"請技術組以儀表板說明已連結門市的電力分布。",
+  socC:"請社會組畫出互助網，並用四類人再檢查一次，最後回答「停電三週，哪個節點最先撐不住」。到「互助網」分頁。",
+  govC:"請治理組補充：這張互助網還缺什麼制度條件？",
+  end:"紀錄員將本階段成果輸入戰情室表格並張貼於成果牆調度欄。按下匯出，把成果交給第三階段。",
+  spare:"主持人剛發出備用卡，請這一組先回答並送出，之後再回到原本的流程。",
+};
+const SAY_DRAW = {
+  stores:"先來看看：控制組這次釋放三區幾家已完成改造的門市（5 至 10 家）？",
+  ev:"附近透天厝的居民，有幾台電動車、每台能用多少度電？",
+  camp:"居民手上有幾台露營電源？",
+  gen:"區公所的開口契約發電機，有幾台、多久會到？受柴油優先順序限制。",
+  wx:"日出了。今天天氣如何？光電能回充多少？",
+  oil:"市立大同醫院的柴油補給延誤，什麼時候補得到？",
+  ext:"外縣市支援的電動車與換電電池，日出後什麼時候抵達？",
+};
+const pendingMissions = () => missionList().filter(m=>{ const v=S.ctl.verdicts?.[m.id]; return !v || (v.ver||1)!==(m.ver||1); });
+function hostSteps(){
+  const c=S.ctl; if(!c) return [];
+  const out=[], add=o=>out.push(o), btn=(label,attrs,primary=true)=>`<button class="${primary?"primary":""}" ${attrs}>${label}</button>`;
+  const tabOf=q=> q.task? (q.id==="2B-3"?"dash":"mis") : q.net? "net":"card";
+  const wait=(qid,t,say)=>{ const q=QMAP[qid]; if(!qState(q).done) add({ who:q.g, qid, t, say, tab:tabOf(q) }); };
+  const host=(t,say,b,opt)=>add({ who:"host", t, say, b, opt });
+  const drawStep=id=>{ if(!DR(id).drawn){ const df=DRAWS.find(x=>x.id===id); host("抽籤："+df.name, SAY_DRAW[id], btn("抽籤",`data-act="draw" data-id="${id}"`)); } };
+  if(c.seg<0){
+    if(!c.d1) host("選擇 D1 場次", SAY2.d1, "");
+    else if(!DR("stores").drawn) host("背景設定：抽籤決定釋放幾家門市", SAY_DRAW.stores, btn("抽籤",'data-act="draw" data-id="stores"'));
+    else host("開始推演", SAY2.start, btn("開始",'data-act="seg" data-to="0"'));
+    return out;
+  }
+  if(c.seg===0){
+    if(!c.read) host("宣讀情境", SAY2.read, btn("宣讀完畢",'data-act="readdone"'));
+    else host("發出狀況卡 2-A", SAY2.card2A, btn("發出狀況卡 2-A",'data-act="seg" data-to="1"'));
+    return out;
+  }
+  if(c.seg>=1 && c.seg<=3) SCARDS.filter(sc=>sc.kind==="spare"&&injected(sc.id)).forEach(sc=>{ const q=sc.qs.find(q=>!qState(q).done); if(q) add({ who:q.g, qid:q.id, t:`${sc.title}：${q.text.replace(/^(主答|示範|回應|提出)：/,"")}`, say:SAY2.spare, tab:"card" }); });
+  const pend=pendingMissions();
+  const judge=()=>{ if(pend.length) host(`判定技術組提出的 ${pend.length} 項做法`, SAY2.judge, btn("全部照系統建議判定",'data-act="verdictall"')); };
+  const spares=()=>SCARDS.filter(s=>s.kind==="spare"&&!injected(s.id)).forEach(sc=>host(`${sc.title}：${sc.sub}（建議 ${sc.suggest}）`, sc.story, btn("發出",`data-act="inject" data-id="${sc.id}"`,false), true));
+  if(c.seg===1){
+    wait("2A-1","決定以電易物的規則（A 點數制、B 固定兌換、C 無償互助）",SAY2.soc2A);
+    wait("2A-2","示範居民的電怎麼接進門市（到「任務」提出）",SAY2.tech2A); judge();
+    wait("2A-3","評論社會組的規則：是否構成售電、出事誰負責",SAY2.gov2A);
+    host("發出狀況卡 2-B", SAY2.card2B, btn("發出狀況卡 2-B",'data-act="seg" data-to="2"'));
+  } else if(c.seg===2){
+    ["ev","camp","gen","wx","oil","ext"].forEach(drawStep);
+    if(c.linkAt==null) host("宣布三區五家門市完成連結", SAY2.link, btn("宣布完成連結",'data-act="link"'));
+    wait("2B-1","決定現場秩序怎麼維持，以及夜間誰接手",SAY2.gov2B); wait("2B-2","設立維生用電專區，決定名冊給不給門市",SAY2.soc2B); wait("2B-3","用儀表板調度各店餘電，支援大同醫院",SAY2.tech2B); judge();
+    host("進入核心議題", SAY2.core, btn("進入核心議題",'data-act="seg" data-to="3"')); spares();
+  } else if(c.seg===3){
+    wait("C-1","說明各門市的電力分布",SAY2.techC); wait("C-2","畫出社區互助網並做檢查（到「互助網」）",SAY2.socC); wait("C-3","補充：互助網還缺什麼制度條件",SAY2.govC); judge();
+    host("成果展示", SAY2.end, btn("成果展示",'data-act="seg" data-to="4"'));
+    const sh=(c.clashShown||[]).length; if(sh<CLASHES.length) host(`交鋒題 ${sh+1}`, CLASHES[sh], btn(`顯示交鋒題 ${sh+1}`,`data-act="clash" data-i="${sh}"`,false), true);
+    spares();
+  } else host("匯出成果，交給第三階段", SAY2.end, btn("匯出 CSV",'data-act="export" data-f="csv"')+btn("匯出 JSON",'data-act="export" data-f="json"',false));
+  return out;
+}
+function hostCoachHTML(){
+  const st=hostSteps(); if(!st.length) return "";
+  const [top,...rest]=st, g=GROUPS[top.who], op=g? S.ops[top.who] : null;
+  return `<div class="coachbox host"><div class="eyebrow" style="color:var(--yellow)">現在輪到</div><div class="row between" style="align-items:flex-start"><div style="flex:1;min-width:260px"><b class="ct">${gtag(top.who)} ${esc(top.t)}</b>${top.say?`<div class="say">🎤 ${esc(top.say)}</div>`:""}${g? `<div class="small muted">${op? "操作手機："+esc(op.name) : "<span class=\"warn\">這一組還沒有人加入操作手機</span>"}　他們在手機上送出後，會自動換下一步。</div>`:""}</div><div class="row">${top.b||""}</div></div>
+    ${rest.length?`<div class="stack" style="gap:4px"><span class="small muted">接下來：</span>${rest.map(x=>`<div class="row small" style="gap:8px">${gtag(x.who)}<span style="flex:1;min-width:200px">${x.opt?"（可選）":""}${esc(x.t)}</span>${x.b||""}</div>`).join("")}</div>`:""}</div>`;
+}
+
+
+
+
+/* ============================================================
+   事件
+   ============================================================ */
+let toastTimer;
+function toast(t){ let el=$(".toast"); if(!el){ el=document.createElement("div"); el.className="toast"; el.setAttribute("role","status"); document.body.appendChild(el); } el.textContent=t; el.style.display="block"; clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ el.style.display="none"; },2600); }
+function pickIndex(n){ try{ const u=new Uint32Array(1); crypto.getRandomValues(u); return Math.floor(u[0]/4294967296*n); }catch(e){ return Math.floor(Math.random()*n); } }
+function doDraw(id){
+  if(S.rolling) return; const def=DRAWS.find(x=>x.id===id), i=pickIndex(def.opts.length);
+  S.rolling=id; render(); let k=0; const iv=setInterval(()=>{ const el=$(`[data-roll="${id}"]`); if(el) el.textContent=def.opts[(k++)%def.opts.length].l; },85);
+  setTimeout(async()=>{ clearInterval(iv); await ctlUpdate({ draws:{ ...(S.ctl.draws||{}), [id]:{ i, at:nowM(), ts:Date.now() } } }); S.rolling=null; S.flash=id; render(); setTimeout(()=>{ S.flash=null; },1700); },900);
+}
+const toggleIn = (arr,v) => { const s=new Set(arr||[]); s.has(v)? s.delete(v) : s.add(v); return [...s]; };
+document.addEventListener("click", async ev=>{
+  const b=ev.target.closest("[data-act]"); if(!b) return;
+  if(b.getAttribute("aria-disabled")==="true"){ toast(b.dataset.why||"現在還不能按"); return; }
+  const d=b.dataset, act=d.act, T=nowM();
+  switch(act){
+    case "storyok": closeStory(); return;
+    case "tab": S.tab=d.v; render(); window.scrollTo(0,0); return;
+    case "drawer": S.drawer=!S.drawer; render(); return;
+    case "create": { const nm=($("#newname")?.value||"").trim(); S.drawer=false; await createRun(nm); return; }
+    case "leave": S.me=null; try{ sessionStorage.removeItem("oasis3-d2me-"+S.rid); }catch(e){} S.tab=null; render(); return;
+    case "resumeg": { const g=d.g; S.me={ name:S.ops[g]?.name||S.draft.name||"", g }; try{ sessionStorage.setItem("oasis3-d2me-"+S.rid, JSON.stringify(S.me)); }catch(e){} S.tab=null; render(); return; }
+    case "switchg": S.me={ ...S.me, g:d.g }; try{ sessionStorage.setItem("oasis3-d2me-"+S.rid, JSON.stringify(S.me)); }catch(e){} S.tab=null; render(); return;
+    case "coachgo": S.tab=d.tab; render(); window.scrollTo(0,0); return;
+    case "undraw": { const dr={ ...(S.ctl.draws||{}) }; delete dr[d.id]; await ctlUpdate({ draws:dr }); return; }
+    case "takeover": { const g=d.g||myG(); await becomeOp(S.me.name,g); toast("你現在是"+GROUPS[g].name+"的操作手機"); render(); return; }
+    case "chip": { const cur=getDraft(d.d)[d.f]||[]; setDraft(d.d,d.f,toggleIn(cur,d.v)); render(); return; }
+    case "qsend": {
+      const q=QMAP[d.q], cur=getDraft("q"+q.id), miss=q.fields.filter(f=>f.req && !cur[f.k]);
+      if(miss.length){ toast("請填寫："+miss.map(f=>f.l.replace(/（.*$/,"")).join("、")); return; }
+      const val={}; q.fields.forEach(f=>{ if(cur[f.k]!=null) val[f.k]=cur[f.k]; });
+      if(saveSt(q.g,{ answers:{ ...(ST(q.g).answers||{}), [q.id]:{ ...val, sent:T, t:T } } })){ delete S.draft["q"+q.id]; toast("已送出"); render(); } return; }
+    case "clashans": { const i=+d.i, t=((S.draft["cl"+i]||{}).t||"").trim(); const g=myG(); if(!t){ toast("請先寫回答"); return; }
+      if(saveSt(g,{ clashAns:{ ...(ST(g).clashAns||{}), [i]:{ text:t, at:T } } })){ delete S.draft["cl"+i]; toast("已送出"); render(); } return; }
+    /* ----- 技術組 ----- */
+    case "missend": {
+      const c=S.draft.mis||{}, id=c.id||"m"+Date.now().toString(36), old=ST("tech").missions?.[id], R=sim();
+      if(!c.src||!c.dst||!c.method||!(+c.kwh>0)){ toast("請填：電從哪裡來、送去哪裡、怎麼送、總共幾度"); return; }
+      if(c.src===c.dst){ toast("來源和目的地不能是同一個"); return; }
+      const M=METHODS[c.method], sk=srcKind(c.src);
+      if(!M.src.includes(sk)){ toast("這種方式不能用在這個來源：請換一種送法"); return; }
+      if(c.method==="wire" && !(c.dst.startsWith("st")||c.dst==="cell"||c.dst==="care")){ toast("拉線只能接到鄰近的門市、基地台或長照機構"); return; }
+      if(sk==="store" && !srcLinked(c.src)){ toast("完成連結後，才能調度其他門市的餘電"); return; }
+      const m={ id, src:c.src, dst:c.dst, method:c.method, trips:clamp(+c.trips||1,1,6), kwh:+c.kwh, safe:c.safe||[], rule:c.rule||"", law:c.law||"", who:c.who||[], note:(c.note||"").trim(), at:T, ver:old? (old.ver||1)+1 : 1 };
+      if(saveSt("tech",{ missions:{ ...(ST("tech").missions||{}), [id]:m } })){ delete S.draft.mis; toast("已送出，等技術判定員判定"); render(); } return; }
+    case "misedit": { const m=ST("tech").missions?.[d.id]; if(m){ S.draft.mis={ id:m.id, src:m.src, dst:m.dst, method:m.method, trips:String(m.trips), kwh:String(m.kwh), safe:[...(m.safe||[])], rule:m.rule, law:m.law, who:[...(m.who||[])], note:m.note }; render(); window.scrollTo(0,0); } return; }
+    case "misdel": { const ms={ ...(ST("tech").missions||{}) }; delete ms[d.id]; if(saveSt("tech",{ missions:ms })){ toast("已刪除"); render(); } return; }
+    case "misreset": delete S.draft.mis; render(); return;
+    case "misprefill": { S.draft.mis={ ...(S.draft.mis||{}), dst:d.dst, trips:"2" }; S.tab="mis"; render(); window.scrollTo(0,0); return; }
+    case "secreset": if(saveSt("tech",{ secAt:T })){ toast("已開始資安處置"); render(); } return;
+    /* ----- 治理組 ----- */
+    case "authsave": {
+      const m=ST("tech").missions?.[d.id], cur=getDraft("auth:"+d.id); if(!m) return;
+      if(!cur.okv || (cur.okv==="Y" && (!cur.liab || !cur.how))){ toast("請選：決定、出事誰負責、授權怎麼送到現場"); return; }
+      const a={ ok:cur.okv==="Y", liab:cur.liab||"", how:cur.how||DELIVER[0].v, note:(cur.note||"").trim(), at:T, ver:m.ver||1 };
+      if(saveSt("gov",{ auths:{ ...(ST("gov").auths||{}), [d.id]:a } })){ delete S.draft["auth:"+d.id]; toast("已送出"); render(); } return; }
+    /* ----- 社會組 ----- */
+    case "netadd": { const c=S.draft.lnk||{}; if(!c.from||!c.to||!(c.what||[]).length||!c.contact||!c.decider){ toast("請填：提供方、需要方、提供什麼、怎麼聯絡、誰決定"); return; } if(c.from===c.to){ toast("提供方和需要方不能相同"); return; }
+      const net=ST("soc").net||{}, l={ id:"l"+Date.now().toString(36), from:c.from, to:c.to, what:c.what, power:(c.power||"").trim(), contact:c.contact, decider:c.decider };
+      if(saveSt("soc",{ net:{ ...net, links:[...(net.links||[]), l] } })){ S.draft.lnk={ from:c.to }; toast("已加入"); render(); } return; }
+    case "netdel": { const net=ST("soc").net||{}; if(saveSt("soc",{ net:{ ...net, links:(net.links||[]).filter(l=>l.id!==d.id) } })) render(); return; }
+    case "netsend": { const net=ST("soc").net||{}, cur=getDraft("net");
+      if(!cur.weak){ toast("請選「三週最先撐不住的節點」"); return; }
+      const missed={}; MISSED.forEach(x=>{ missed[x.k]=((cur["m_"+x.k] ?? (net.missed||{})[x.k]) || "").trim(); });
+      if(saveSt("soc",{ net:{ ...net, measures:cur.measures||[], missed, weak:cur.weak, why:(cur.why||"").trim(), sent:T } })){ delete S.draft.net; toast("已完成，可在主螢幕看到"); render(); } return; }
+    /* ----- 主持人 ----- */
+    case "seg": gotoSeg(+d.to); return;
+    case "pause": togglePause(); return;
+    case "new": { const nm=(S.draft.name||"").trim(); S.drawer=false; await createRun(nm); return; }
+    case "pickrun": await pickRun(d.id); return;
+    case "draw": { const lk=drawLock(d.id); if(lk){ toast("🔒 "+lk); return; } doDraw(d.id); return; }
+    case "drawall": { const dr={ ...(S.ctl.draws||{}) }; DRAWS.forEach(def=>{ if(dr[def.id]?.i==null) dr[def.id]={ i:pickIndex(def.opts.length), at:T, ts:Date.now() }; }); await ctlUpdate({ draws:dr }); toast("已抽完"); return; }
+    case "cleardraws": if(confirm("清除全部抽籤？")) ctlUpdate({ draws:{} }); return;
+    case "inject": { const inj=[...(S.ctl.injects||[])]; if(!inj.includes(d.id)) inj.push(d.id); await ctlUpdate({ injects:inj, injAt:{ ...(S.ctl.injAt||{}), [d.id]:T } }); return; }
+    case "link": ctlUpdate({ linkAt:T }); return;
+    case "unlink": ctlUpdate({ linkAt:null }); return;
+    case "turn": ctlUpdate({ turn: d.g? { g:d.g, text:d.t, at:Date.now() } : null }); return;
+    case "clash": { const i=+d.i; if(i<0){ ctlUpdate({ clash:null }); return; } const sh=[...new Set([...(S.ctl.clashShown||[]), i])]; ctlUpdate({ clash:i, clashShown:sh }); return; }
+    case "vtag": { const k="vt"+d.id, old=(S.draft[k]||{}).tag; S.draft[k]={ ...(S.draft[k]||{}), tag: old===d.v? "" : d.v }; render(); return; }
+    case "verdict": { const m=ST("tech").missions?.[d.id]; if(!m) return; const dr=S.draft["vt"+d.id]||{}, sg=suggestVerdict(m), tag= dr.tag ?? (d.v==="可行"? "" : sg.tag), why=(dr.why ?? sg.why);
+      await ctlUpdate({ verdicts:{ ...(S.ctl.verdicts||{}), [d.id]:{ v:d.v, tag:d.v==="可行"? "" : tag, why, at:T, ver:m.ver||1 } } }); delete S.draft["vt"+d.id]; return; }
+    case "d1load": d1Preview({ kind:d.kind, id:d.id }); return;
+    case "d1clearpv": S.d1sum=null; S.d1pick=null; render(); return;
+    case "d1apply": d1Apply(); return;
+    case "d1import": d1Import((S.draft.d1json||{}).t||""); return;
+    case "d1fix": { const f={}; ["socKwh","commitKw","tierKw","homeKw"].forEach(k=>{ const v=(S.draft.d1fix||{})[k]; if(v!=null && v!=="" && !isNaN(+v)) f[k]=+v; }); await ctlUpdate({ d1:{ ...S.ctl.d1, fix:f } }); delete S.draft.d1fix; toast("已套用修正"); return; }
+    case "d1fixclear": await ctlUpdate({ d1:{ ...S.ctl.d1, fix:{} } }); delete S.draft.d1fix; return;
+    case "d1clear": if(confirm("清除 D1 繼承，改回手冊預設？")) ctlUpdate({ d1:null }); return;
+    case "cfgset": { const f={}; Object.keys(CFG_DEF).forEach(k=>{ const v=(S.draft.cfg||{})[k]; if(v!=null && v!=="" && !isNaN(+v) && +v!==CFG_DEF[k]) f[k]=+v; }); await ctlUpdate({ cfg:f }); delete S.draft.cfg; toast("已套用"); return; }
+    case "cfgreset": await ctlUpdate({ cfg:{} }); delete S.draft.cfg; return;
+    case "readdone": ctlUpdate({ read:true }); return;
+    case "d1skip": ctlUpdate({ d1skip:true }); return;
+    case "verdictall": { const vs={ ...(S.ctl.verdicts||{}) }; pendingMissions().forEach(m=>{ const sg=suggestVerdict(m); vs[m.id]={ v:sg.v, tag:sg.tag, why:sg.why, at:T, ver:m.ver||1 }; }); await ctlUpdate({ verdicts:vs }); toast("已依系統建議判定"); return; }
+    case "export": exportData(d.f); return;
+  }
+});
+function onField(ev){
+  const el=ev.target; if(el?.id==="j-name"){ S.draft.name=el.value; ls.set("oasis3-name",el.value); return; } if(el?.name==="j-group"){ S.draft.jg=el.value; return; }
+  const dk=el?.dataset?.d; if(!dk) return;
+  if(dk==="name"){ S.draft.name=el.value; ls.set("oasis3-name",el.value); return; }
+  if(dk==="d1fix"||dk==="cfg"||dk==="d1json"||dk.startsWith("vt")||dk.startsWith("cl")){ setDraft(dk,el.dataset.f,el.value); return; }
+  setDraft(dk,el.dataset.f,el.value);
+  if(ev.type==="change" && el.tagName==="SELECT" && (dk==="mis")) render();
+}
+document.addEventListener("submit", async ev=>{
+  const f=ev.target.closest("form[data-form]"); if(!f) return; ev.preventDefault();
+  if(f.dataset.form==="join"){
+    const name=($("#j-name")?.value||"").trim(), g=f.querySelector('input[name="j-group"]:checked')?.value;
+    if(!name){ toast("請先輸入名字"); return; } if(!g){ toast("請選擇組別"); return; }
+    S.draft.name=name; await becomeOp(name,g); render();
+  }
+});
+document.addEventListener("input", onField);
+document.addEventListener("change", onField);
+document.addEventListener("focusout", ()=>{ if(S.pending){ setTimeout(()=>{ const a=document.activeElement; if(a && a.matches?.("input,textarea,select")) return; S.pending=false; scheduleRender(); },200); } });
+
+/* ============================================================
+   繪製與啟動
+   ============================================================ */
+function scheduleRender(){
+  if(S.renderT) return;
+  S.renderT=setTimeout(()=>{ S.renderT=null; const a=document.activeElement;
+    if(a && a.matches?.("input,textarea,select") && a.closest("#app") && a.type!=="checkbox"){ S.pending=true; return; } render(); }, 60);
+}
+function render(){
+  const root=$("#app"); if(!root) return;
+  let html; try{ html = S.view==="console"? viewConsole() : S.view==="wall"? viewWall() : S.view==="play"? viewPlay() : viewLanding(); }
+  catch(e){ console.error(e); html=`<div class="banner">畫面發生錯誤：${esc(e.message)}</div>`; }
+  const y=window.scrollY; root.innerHTML=html; window.scrollTo(0,y);
+  if(S.view==="play"){ checkStories(); const g=myG(), top=(g&&g!=="obs"&&S.ctl&&S.ctl.seg>=0)? hostSteps().filter(s=>!s.opt)[0] : null, key= top&&top.who===g? top.t : "";
+    if(key && key!==S.lastTurnKey){ toast("輪到"+GROUPS[g].name+"："+top.t); try{ navigator.vibrate&&navigator.vibrate(200); }catch(e){} } S.lastTurnKey=key; }
+}
+function tick(){
+  const c=S.ctl; if(!c || c.seg<0) return;
+  const T=simNow(); document.querySelectorAll('[data-live="clock"]').forEach(el=>{ el.textContent=hmd(T); });
+  const left=realLeft(), hl=$('[data-live="hostleft"]'); if(hl&&left!=null) hl.textContent=dur(left);
+  const un=$('[data-live="untilnext"]'); if(un) un.textContent=untilNext(T);
+  const cd=$('[data-live="countdown"]'); if(cd) cd.textContent=T_END-T>0? durM(T_END-T) : "已結束";
+  if(!c.pausedAt && Date.now()-(S.lastFull||0)>10000){ S.lastFull=Date.now(); scheduleRender(); }
+}
+setInterval(tick,1000);
+function route(){ S.view=location.hash.replace("#",""); if(!["console","wall","play"].includes(S.view)) S.view=""; S.drawer=false; render(); }
+window.addEventListener("hashchange",route);
+route();
+(async()=>{
+  let db=null; try{ db=window.claude?.use? await window.claude.use("db") : null; }catch(e){}
+  dbAPI=db; S.hasDb=!!db;
+  if(!db){ S.ready=true; render(); return; }
+  const timer=setTimeout(()=>{ S.stale=true; S.ready=true; render(); },10000);
+  watchLists();
+  db.doc("config/d2current").onSnapshot(s=>{
+    clearTimeout(timer); if(!s.metadata?.fromCache) S.stale=false; S.ready=true;
+    const rid=s.exists? s.data().rid : null;
+    if(rid!==S.rid) watchRun(rid); else scheduleRender();
+  }, e=>{ clearTimeout(timer); S.ready=true; S.writeErr="資料連線失敗（"+(e.code||"錯誤")+"）"; render(); });
+})();
+
+</script>
+</body></html>
