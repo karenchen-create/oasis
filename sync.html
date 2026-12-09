@@ -1783,6 +1783,10 @@ html.fsmode .topbar{margin-top:0 !important}
 .eqmain .eqbal .bal{font-size:12.5px}
 @media (min-width:1500px){.eqmain.withbal .eqgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.eqbox{width:min(1500px,96vw) !important}}
 @media (max-width:1100px){.eqmain.withbal{grid-template-columns:1fr}}
+/* Karen 1210：設備清單在一般筆電也維持兩欄＋右側試算，不要長長的捲動 */
+@media (min-width:901px){.eqmain.withbal .eqgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1101px) and (max-width:1499px){.eqbox{width:97vw !important}.eqmain.withbal{grid-template-columns:minmax(0,1fr) minmax(0,330px)}}
+@media (max-width:1499px){.eqrow{grid-template-columns:20px minmax(0,1fr) 76px 54px 60px;gap:4px}.eqadd{grid-template-columns:minmax(0,1fr) 58px 48px auto}}
 .eqmain .eqbal .bal .bal-head b,.eqmain .eqbal .bal [class*="big"]{font-size:24px !important}
 @media (max-width:600px){.ncards.nmini.nrow{grid-template-columns:1fr !important}.ndec2 .nc-pend .nc-act{grid-template-columns:1fr 1fr}}
 .d1box{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;margin:8px 0 10px;align-items:start;max-width:100%;min-width:0;font-size:14px}
@@ -2704,7 +2708,6 @@ function todo(g){
   qsFor(g).filter(q=>!q.flow && !answered(g,q)).forEach(q=>{ const sc=SCARDS.find(x=>x.qs.includes(q)); if(g==="soc" && sc?.id==="1B") return; out.push({ t:"回答："+q.text, tab: g==="soc"? socCardTab("soc")(sc?.id) : "qa" }); });
   unanswered(g).forEach(a=>out.push({ t:`回答${GROUPS[a.by].name}的提問`, tab:"qa" }));
   if(clashOpen(g)!=null) out.push({ t:"回答交鋒題", tab:"clash" });
-  if(g==="gov") gtPending().forEach(x=>out.push({ t:"授權問題："+x.k, tab:"auth" }));
   return out;
 }
 /* ---------- 問答：三組互相提問（只問、不改方案）＋交鋒題 ---------- */
@@ -3313,17 +3316,14 @@ function storeStrategyHTML(){
   return `<div class="tablewrap"><table class="dmtab"><thead><tr><th style="width:130px">決策情境</th><th>店長怎麼做</th><th>考量什麼</th><th style="width:190px">結果</th><th style="width:300px">建議</th></tr></thead><tbody>${rowsH.map(r=>`<tr><td><b>${r.s}</b>${r.sub? `<div class="small muted">${r.sub}</div>` : ""}</td><td>${r.how}</td><td class="small">${r.why}</td><td class="small">${r.res}</td><td class="small adv">${r.adv? "💡 "+r.adv : ""}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
-function govLightAnsHTML(){   // Karen 1210：治理組回答、交叉提問放在總覽最下面，和電源燈號一一對應
-  const tp=ST("tech").prop||{}, ans=ST("gov").topicAns||{}, asks=allAsks();
+function govLightAnsHTML(){   // Karen 1210：授權討論已刪除，燈號下方只列交叉提問（依電源）
+  const tp=ST("tech").prop||{}, asks=allAsks();
   const defs=allSources().filter(d=>tp[d.id]), ids=new Set(defs.map(d=>d.id));
   const askH=a=>{ const r=replyOf(a); return `<div class="gla-q"><span class="small">${hm(a.at)} ${gtag(a.by)} <span class="muted">→</span> ${toTag(a)}</span><div><b>問：</b>${esc(a.q)}</div><div class="${r?.text?"":"dim"}"><b>答：</b>${r?.text? esc(r.text) : "尚未回答"}</div></div>`; };
-  const chip=l=> l? `<span class="gla-l"><i class="lbulb sm l${l.v||"0"}"></i>${esc(l.l)}：<b class="${l.v==="y"?"ok":l.v==="n"?"bad":l.v==="u"?"warn":"muted"}">${esc(l.t)}</b></span>` : "";
-  const rows=defs.map(d=>{ const ls=srcLights(d.id)||[], a=ans[d.name], qs=asks.filter(x=>x.src===d.id);
-    return `<div class="gla-row"><div class="gla-n">${iconId(d.id,26)}<b>${esc(d.name)}</b></div><div class="gla-b">
-      <div class="gla-a"><span class="eyebrow" style="color:var(--gov,#b9a2ff)">治理組回答</span>${a?.text? `<div style="white-space:pre-wrap">${esc(a.text)}</div>` : tp[d.id]?.verdict==="不可行"? `<div class="dim">技術不可行、未採用，不用討論</div>` : `<div class="dim">治理組尚未回答</div>`}</div>
-      ${qs.length? `<div class="gla-qs"><span class="eyebrow">交叉提問</span>${qs.map(askH).join("")}</div>` : ""}</div></div>`; }).join("");
+  const rows=defs.map(d=>{ const qs=asks.filter(x=>x.src===d.id); return qs.length? `<div class="gla-row"><div class="gla-n">${iconId(d.id,26)}<b>${esc(d.name)}</b></div><div class="gla-b"><div class="gla-qs">${qs.map(askH).join("")}</div></div></div>` : ""; }).join("");
   const other=asks.filter(a=>!a.src || !ids.has(a.src));
-  return (rows || `<div class="small muted">技術組還沒有提出外部電源。</div>`) + (other.length? `<div class="gla-row"><div class="gla-n"><b>其他交叉提問</b></div><div class="gla-b"><div class="gla-qs">${other.map(askH).join("")}</div></div></div>` : "");
+  const oth=other.length? `<div class="gla-row"><div class="gla-n"><b>其他交叉提問</b></div><div class="gla-b"><div class="gla-qs">${other.map(askH).join("")}</div></div></div>` : "";
+  return (rows+oth) || `<div class="small muted">遊戲過程中沒有交叉提問。</div>`;
 }
 function resultsHTML(){
   if(!S.ctl || S.ctl.seg<3) return "";
@@ -3331,8 +3331,7 @@ function resultsHTML(){
     <div class="panel stack"><div class="eyebrow">技術組電源方案與資源現況</div>${techPlanHTML()}</div>
     <div class="panel stack"><div class="eyebrow">${needOne()? "社會組需求決定（先接受的先供電）" : "社會組需求排序"}</div>${rankTable()}</div>
     <div class="panel stack"><div class="eyebrow">技術組討論</div>${techTopicsHTML()}</div>
-    <div class="panel stack"><div class="eyebrow">治理組討論：這過程中有沒有授權？出事誰負責？</div>${govTopicsHTML()}</div>
-    <div class="panel stack"><div class="eyebrow">治理組回答與交叉提問（對應上方電源燈號）</div>${govLightAnsHTML()}</div></div>`;
+    <div class="panel stack"><div class="eyebrow">燈號對應的交叉提問（遊戲過程中各組的提問與回答）</div>${govLightAnsHTML()}</div></div>`;
 }
 function holdHTML(host){
   const c=S.ctl; if(!c) return "";
@@ -3962,8 +3961,6 @@ function coachList(g){
     add({ pop:true, id:"flow-"+cur.k+"-"+(cur.ids||[]).join("_")+(cur.qid||"")+"-"+(S.ctl.seg), title:cur.t, text, warn: cur.k==="mode"? "等一下可能會有大量需求湧入，要預留電力。" : "", tab:cur.tab||"dec", target:cur.target||"" });
   }
   if(g==="tech" && S.ctl.seg>=3) add({ low:true, id:"t-talk", title:"成果發表：讀電源方案與資源現況、回答討論題", text:"到「電源方案」頁看電源方案與資源現況、「問與答」頁看討論題（衛星頻寬、夜間看守），口頭說明。", tab:"dec", target:"" });
-  if(g==="gov") gtPending().reverse().forEach(x=>add({ low:true, id:"gt-"+x.k, title:"新的授權問題："+x.k, text:x.q, tab:"auth", target:"gt-"+x.k }));
-  if(g==="gov" && S.ctl.seg>=3) add({ low:true, id:"g-talk", title:"成果發表：說明授權與責任", text:"到「授權討論」頁看討論題：這過程中有沒有授權？出事誰負責？", tab:"auth", target:"" });
   qsFor(g).filter(q=>!q.flow && !answered(g,q) && !(cur?.k==="spare" && cur.target==="q-"+q.id)).forEach(q=>add({ low:true, id:"q-"+q.id, title:"回答"+qTitle(q), text:q.text, tab:"dec", target:"q-"+q.id }));
   unanswered(g).forEach(a=>add({ low:true, id:"ask-"+a.id, title:`${GROUPS[a.by].name}問你們`, text:a.q, tab:"qa", target:"ask-"+a.id }));
   { const ci=clashOpen(g); if(ci!=null) add({ low:true, id:"clash-"+ci, title:"交鋒題：請回答", text:CLASHES[ci], tab:"clash", target:"clash-"+ci }); }
@@ -4136,7 +4133,7 @@ function checkTurn(me){
 const TABS = {
   soc:[["src","電源資源"],["dec","營運模式"],["need","外部需求"],["clash","綜合討論"],["qa","問與答"]],
   tech:[["demo","技術說明"],["src","電源方案"],["need","外部需求"],["clash","綜合討論"],["qa","問與答"]],
-  gov:[["auth","授權討論"],["clash","綜合討論"],["qa","問與答"]],
+  gov:[["clash","綜合討論"],["qa","問與答"]],   // Karen 1210：授權討論刪除
   obs:[["flow","流程"]],
 };
 function tabBody(g, tab){ const f=(({ power:powerTab, src: g==="tech"? (()=>`<div class="demowrap"><div data-live="demo"></div><div data-live="bal2"></div></div>`) : socSrcTab, need:x=> x==="tech"? techNeedTab() : needOne()? (()=>{ const cq=decTab("soc", SOC_NEED_CARDS), nb=needOneTab(addBar("need")); return cq? `<div class="needcq2"><div>${nb}</div><div>${cq}</div></div>` : nb; })() : `<div class="stack">${addBar("need")}${needTab(x)}</div>`, dec:decTab, clash:clashTab, qa:qaTab, sec:secTab, auth:authTab, flow:flowTab, demo:x=>`<div class="stack">${techSrcTab(x)}</div>` }))[tab]; return f? f(g) : ""; }
@@ -4862,8 +4859,8 @@ S.lightPrev = S.lightPrev || {}; S.lightFlash = S.lightFlash || {};
 function srcLights(id){   // Karen 1210：四個燈號都依技術組資源卡（需要誰同意＝治理組討論過才轉綠）
   const p=ST("tech").prop?.[id]; if(!p) return null;
   const v3=(x,arr)=> x===arr[0]?"y": x===arr[1]?"u": x===arr[2]?"n":"";
-  const def=allSources().find(d=>d.id===id), who=p.who||[], gt=def && (ST("gov").topicAns||{})[def.name]?.text;
-  return [ { c:"tech", l:"技術", v:v3(p.verdict,VERDICTS), t:p.verdict||"未填" }, { c:"law", l:"法規", v:v3(p.law,LAW), t:(p.law||"未填").replace(/^法規/,"") }, { c:"rule", l:"總部／業者規則", v:v3(p.rule,RULE), t:(p.rule||"未填").replace(/^規定/,"") }, { c:"who", l:"需要誰同意", v: !who.length? "" : gt? "y" : "u", t: who.length? who.join("、")+(gt?"・已討論":"・待確認") : "未填" } ];
+  const who=p.who||[];   // Karen 1210：授權討論刪除，「需要誰同意」只列出對象
+  return [ { c:"tech", l:"技術", v:v3(p.verdict,VERDICTS), t:p.verdict||"未填" }, { c:"law", l:"法規", v:v3(p.law,LAW), t:(p.law||"未填").replace(/^法規/,"") }, { c:"rule", l:"總部／業者規則", v:v3(p.rule,RULE), t:(p.rule||"未填").replace(/^規定/,"") }, { c:"who", l:"需要誰同意", v: who.length? "u" : "", t: who.length? who.join("、") : "未填" } ];
 }
 const lightDots = ls => (ls||[]).map(x=>`<i class="lbulb sm l${x.v||"0"}" title="${esc(x.l)}：${esc(x.t)}"></i>`).join("");
 function lightBoard(srcRows){
@@ -4871,7 +4868,7 @@ function lightBoard(srcRows){
   const rows=srcRows.map(s=>{ const lights=(srcLights(s.def.id)||[]).map(x=>{ const id=s.key+"|"+x.c, prev=S.lightPrev[id]; if(prev!==undefined && prev!==x.v) S.lightFlash[id]=Date.now(); S.lightPrev[id]=x.v; const fl=Date.now()-(S.lightFlash[id]||0)<2000;
       return `<div class="lt" data-light="${s.key}|${x.c}" data-v="${x.v||"0"}"><span class="lbulb l${x.v||"0"} ${fl?"flash":""}" title="${esc(x.l)}：${esc(x.t)}"></span><span class="small">${esc(x.l)}</span><span class="small ${x.v==="y"?"ok":x.v==="n"?"bad":x.v==="u"?"warn":"muted"}">${esc(x.t)}</span></div>`; }).join("");
     return `<div class="lbrow"><div class="lbname">${iconId(s.def.id,30)}<div><b>${esc(s.name)}</b>${s.nofeed?`<div class="small bad">未供電</div>`:s.users.length?`<div class="small muted">供應 ${s.users.length} 項設備</div>`:`<div class="small muted">沒有用到</div>`}</div></div>${lights}</div>`; }).join("");
-  return `<div class="lightboard"><div class="eyebrow">電源燈號：技術・法規・總部／業者規則・需要誰同意（依技術組資源卡）</div>${rows}<div class="q83lg small"><span><i class="dt" style="background:var(--green)"></i>可行／允許／已討論</span><span><i class="dt" style="background:var(--yellow)"></i>有條件／不明／待確認</span><span><i class="dt" style="background:var(--red)"></i>不可行／不允許</span><span><i class="dt" style="background:#4a5560"></i>未填</span></div></div>`;
+  return `<div class="lightboard"><div class="eyebrow">電源燈號：技術・法規・總部／業者規則・需要誰同意（依技術組資源卡）</div>${rows}<div class="q83lg small"><span><i class="dt" style="background:var(--green)"></i>可行／允許</span><span><i class="dt" style="background:var(--yellow)"></i>有條件／不明／需取得同意</span><span><i class="dt" style="background:var(--red)"></i>不可行／不允許</span><span><i class="dt" style="background:#4a5560"></i>未填</span></div></div>`;
 }
 function q83Chart(out, srcRows, rich){
   if(!out.length) return "";
@@ -5141,7 +5138,7 @@ function introHTML(){   // 開場：未經改造的門市／CERH 揭曉（只在
       ["dark","#ff5a5a","30 分鐘～1 小時","UPS 用盡","UPS 至少 30 分鐘，電池良好時可能達 1 小時；用盡後目前無其他備援"],
       ["snow","#b9a2ff","停電 1–2 小時","商品保存","30 分鐘內不需下架；推估 1–2 小時應無太大問題（尚未實測）"]
     ].map(([k,c,t,h,d],i)=>`<div class="ifs"><div class="ifi">${icon(k,40,c)}</div><b class="ift">${t}</b><b>${h}</b><span>${d}</span></div>${i<3?`<div class="ifa">➜</div>`:""}`).join("")}</div>
-    <div class="in-src">資料：2026/11/26 全家 × KIWI 會議結論（全家設備部門提供）。高雄約 400 多家門市，目前皆未建置儲能設備。</div></div>`;
+    </div>`;
   if(k==="cerh"){ const cap=S.ctl.cap||BATT_SET, sets=Math.round(cap/BATT_SET), lbl = cap===sets*BATT_SET? `${sets} 套 × ${BATT_SET} 度${sets>1?` ＝ ${fmt1(cap)} 度`:""}` : `${fmt1(cap)} 度`;
     const batts = cap!==sets*BATT_SET? `<div class="cv-b">${icon("batt",46,"#3fd08f")}</div>` : sets<=4? Array.from({length:sets},()=>`<div class="cv-b">${icon("batt",46,"#3fd08f")}</div>`).join(`<span class="cv-op">＋</span>`) : `<div class="cv-b">${icon("batt",46,"#3fd08f")}</div><span class="cv-op">× ${sets}</span>`;
     return `<div class="intro cerh"><div class="rq">但是……前金區的這間便利商店「光點超商 前金店」<span class="vname">（虛擬店名）</span>，是一間經過</div><div class="rt">社區能源韌性樞紐（CERH）改造的門市</div><div class="re">COMMUNITY ENERGY RESILIENCE HUB</div>
@@ -5260,7 +5257,7 @@ function drawer(){
 
 /* ---------- 成果牆 ---------- */
 /* Karen 1209：成果牆改成 5 個分類（總覽／技術組／社會組／治理組／交鋒題），不再自動拆頁；各組頁放自己的決定與提問；交鋒題頁顯示三組回答，未發布的也能在此發布 */
-const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","控制組修正紀錄","治理組回答與交叉提問"] }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:[] }, { k:"綜合討論", g:null, c:"#ff8a5c", m:[], clash:true } ];
+const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","控制組修正紀錄","燈號對應的交叉提問"] }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:[] }, { k:"綜合討論", g:null, c:"#ff8a5c", m:[], clash:true } ];
 function wallGrpHTML(g){
   const nm=GROUPS[g].name, recs=SCARDS.filter(cardReleased).flatMap(sc=>sc.qs.filter(q=>q.g===g && !(q.rankQ && needOne())).map(q=>({ sc, q, a:ST(q.g).answers?.[q.id] })));
   return `${g==="soc"? `<div class="panel stack"><div class="eyebrow">店長決策紀錄（逐筆）：資源進入、需求進入時，店長怎麼決定</div>${storeLogHTML()}</div>` : ""}<div class="panel stack" ${g==="soc"?"style=\"display:none\"":""}><div class="eyebrow">${nm}的決定與回答（狀況卡）</div>${recs.length? `<div class="tablewrap"><table><thead><tr><th style="width:90px">卡</th><th>題目</th><th style="width:70px">選擇</th><th>回答／依據</th></tr></thead><tbody>${recs.map(({sc,q,a})=>`<tr><td>${esc(sc.title.replace("狀況卡 ",""))}</td><td>${esc(q.text)}</td><td>${a?.choice? esc(a.choice) : `<span class="dim">—</span>`}</td><td class="wl-pre">${a?.text? esc(a.text) : `<span class="dim">未回答</span>`}</td></tr>`).join("")}</tbody></table></div>` : `<span class="muted small">還沒有題目。</span>`}</div>
