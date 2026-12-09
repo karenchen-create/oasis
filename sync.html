@@ -1695,7 +1695,7 @@ html.fsmode .wrap>.tabs{margin-top:20px !important;margin-bottom:16px !important
 /* 備用卡池：不要紫色框 */
 .dcard.spare{border-color:var(--tg-line) !important;border-top-color:var(--tg-line) !important}
 .dcard.spare.issued{box-shadow:0 10px 28px -12px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06) !important}
-.gc-art.blank{background:linear-gradient(180deg,#2b323b,#232930) !important}
+.gc-art.blank{background:linear-gradient(180deg,#3a424b,#2c333b) !important;display:grid;place-items:center}
 /* ===== v162 ===== */
 /* 3. 完整說明：技術判定不要綠色左框 */
 .psheet .ps-verdict,.psheet .ps-verdict.warn,.psheet .ps-verdict.bad{border-left:1px solid rgba(255,255,255,.08) !important}
@@ -1875,6 +1875,64 @@ body.bo-cine .lv-top,body.bo-cine .lv-right,body.bo-cine .lv-left,body.bo-cine .
 .nc-eq{display:none}
 .ncards.nmini.nrow .ncard .nc-t{display:none !important}
 .ncards.nmini.nrow .ncard .nc-eq{display:block;order:1;font-size:14px;flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hvj{font-size:13px;margin-top:4px}.hvj.ok{color:var(--green,#3fd08f)}.hvj.bad{color:#ff8a7a;font-weight:700}
+.lv-lists .ll-hv{color:#ff8a7a;font-size:.85em;font-weight:700;line-height:1.4;padding:.2em 0}
+.nc-lead{font-size:13.5px;line-height:1.6;color:#c9d6df;border-left:3px solid var(--yellow);padding:2px 0 2px 10px;margin:2px 0 4px}
+.ncards.nmini .nc-lead{display:none}
+.njopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.njopt{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px}
+.njopt.bad{opacity:.6}
+.njopt.sel{outline:2px solid var(--tech,#56d0e4);background:rgba(86,208,228,.15)}
+.njopt.rej{border-color:#7a3b3b}.njopt.rej.sel{outline-color:#ff7a6a;background:rgba(255,122,106,.12)}
+.nc-judge{margin:2px 0}
+.clq{border:1px solid var(--line,#2a3440);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.clq.main{border-color:var(--yellow);background:rgba(243,197,49,.06)}
+.clq-q{font-size:15px;font-weight:700}
+.wl-cans{display:grid;grid-template-columns:150px 1fr;gap:8px;padding:4px 10px 4px 48px;font-size:14px}
+/* ===== Karen 1210：CERH 彈跳視窗科技感 ===== */
+.lv-intro .intro.cerh{max-width:1480px!important;background:radial-gradient(ellipse at 30% 40%,rgba(20,60,90,.55),transparent 60%),linear-gradient(160deg,rgba(6,18,30,.98),rgba(3,8,15,.98))!important;border:1px solid rgba(86,214,245,.5)!important;box-shadow:0 0 50px rgba(86,214,245,.22),inset 0 0 90px rgba(86,214,245,.06)!important;position:relative;overflow:hidden}
+.lv-intro .intro.cerh::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(86,214,245,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(86,214,245,.05) 1px,transparent 1px);background-size:26px 26px;pointer-events:none}
+.lv-intro .intro.cerh::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+.lv-intro .intro.cerh .rq{color:#9fc4d6!important}
+.lv-intro .intro.cerh .rt{background:linear-gradient(90deg,#fff2b0,#f3c531 40%,#f2a93b);-webkit-background-clip:text;background-clip:text;color:transparent!important;filter:drop-shadow(0 0 18px rgba(243,197,49,.35))}
+.lv-intro .intro.cerh .re{color:#56d6f5!important;letter-spacing:.5em!important}
+.intro.cerh .hudc{position:absolute;width:24px;height:24px;border-color:#56d6f5;border-style:solid;filter:drop-shadow(0 0 6px #56d6f5)}
+.intro.cerh .hudc.a{left:10px;top:10px;border-width:3px 0 0 3px}.intro.cerh .hudc.b{right:10px;top:10px;border-width:3px 3px 0 0}.intro.cerh .hudc.c{left:10px;bottom:10px;border-width:0 0 3px 3px}.intro.cerh .hudc.d{right:10px;bottom:10px;border-width:0 3px 3px 0}
+.cx{display:grid;grid-template-columns:760px 1fr;gap:20px;width:100%;max-width:1380px;margin:2px auto 0;position:relative;z-index:1;padding-right:0}
+.cx-map{position:relative;width:760px;height:430px;border:1px solid rgba(86,214,245,.45);border-radius:6px;overflow:hidden;background:#0a1220;box-shadow:inset 0 0 60px rgba(0,10,20,.85)}
+.cx-live{position:absolute;left:-420px;top:-260px;width:1600px;height:900px;pointer-events:none}
+.cx-live .sc-eqlbl,.cx-live .sc-co{display:none}
+.cx-live svg{display:block;width:100%;height:100%}
+.cx-map::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 52% 55%,transparent 45%,rgba(2,8,16,.75) 100%),linear-gradient(180deg,rgba(86,214,245,.08),transparent 30%,transparent 70%,rgba(86,214,245,.08));pointer-events:none}
+.cx-map::after{content:"";position:absolute;left:0;right:0;height:60px;top:38%;z-index:1;background:linear-gradient(180deg,transparent,rgba(86,214,245,.16),transparent);pointer-events:none;animation:cxscan 4s linear infinite}
+@keyframes cxscan{0%{top:-15%}100%{top:105%}}
+.cx-svg{position:absolute;inset:0;width:760px;height:430px;z-index:2}
+.cx-flow{animation:cxdash 1s linear infinite}
+@keyframes cxdash{to{stroke-dashoffset:-32}}
+.cx-hd{position:absolute;left:12px;top:10px;font:600 11px Consolas,monospace;letter-spacing:.25em;color:#56d6f5;z-index:3;text-align:left}
+.cx-hd b{color:#3fd08f;margin-left:8px}
+.cx .tg{position:absolute;padding:5px 10px 5px 12px;border-radius:2px;background:linear-gradient(90deg,rgba(4,18,30,.92),rgba(4,18,30,.75));border:1px solid var(--c);border-left-width:3px;font-size:14px;font-weight:800;color:#eef8ff;white-space:nowrap;box-shadow:0 0 16px color-mix(in srgb,var(--c) 45%,transparent);z-index:3;text-align:left}
+.cx .tg small{display:block;font:600 10.5px Consolas,"Noto Sans TC",monospace;letter-spacing:.08em;color:var(--c);margin-top:1px}
+.cx-r{display:grid;grid-template-rows:auto auto 1fr;gap:12px;text-align:left}
+.cx-batt{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;border:1px solid rgba(63,208,143,.45);border-radius:6px;padding:12px 14px;background:linear-gradient(135deg,rgba(10,40,30,.65),rgba(4,14,20,.6))}
+.cx .ring{position:relative;width:150px;height:150px}
+.cx .ring svg{width:150px;height:150px}
+.cx .ring .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.cx .ring .v b{display:block;font:900 40px Consolas,monospace;color:#3fd08f;text-shadow:0 0 18px rgba(63,208,143,.6);line-height:1}
+.cx .ring .v small{font-size:13px;color:#9fd8bd}
+.cx-k{font:600 11px Consolas,monospace;letter-spacing:.25em;color:#56d6f5}
+.cx-h{font-size:20px;font-weight:900;color:#eaf6ff;margin:2px 0 6px}
+.cx-li{font-size:13.5px;color:#b8cdd9;line-height:1.75}
+.cx-li i{display:inline-block;width:6px;height:6px;background:#3fd08f;box-shadow:0 0 6px #3fd08f;margin-right:8px;vertical-align:middle;transform:rotate(45deg)}
+.cx-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cx-m{border:1px solid rgba(86,214,245,.35);border-radius:6px;padding:12px 14px;background:linear-gradient(135deg,rgba(12,34,52,.7),rgba(4,12,20,.6));position:relative;overflow:hidden}
+.cx-m::after{content:"";position:absolute;right:-20px;top:-20px;width:80px;height:80px;border-radius:50%;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);box-shadow:0 0 0 14px color-mix(in srgb,var(--c) 6%,transparent)}
+.cx-m .cx-k{color:var(--c)}
+.cx-m .st{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;font-weight:800;color:var(--c)}
+.cx-m .st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.cx-flowbar{margin-right:120px;border:1px solid rgba(86,214,245,.3);border-radius:6px;padding:10px 14px;background:rgba(4,14,24,.6);display:grid;grid-template-columns:repeat(7,auto);align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:#dff3ff}
+.cx-flowbar span{display:grid;justify-items:center;gap:2px}.cx-flowbar small{font:600 10px Consolas,monospace;color:#7fb8cc;letter-spacing:.12em}
+.cx-flowbar em{font-style:normal;color:#3fd08f;letter-spacing:-2px}
 /* ===== Karen 1210 ===== */
 .story,.story.draw{width:min(860px,calc(100vw - 32px)) !important;max-width:860px !important;padding:24px 30px !important}
 .story.wide{width:min(960px,calc(100vw - 32px)) !important;max-width:960px !important}
@@ -1941,16 +1999,24 @@ const EQ_CATS = [ { c:1, name:"通訊與關鍵營運", short:"關鍵營運", col
 const EQ_DEF = [
   { id:"e01", c:1, name:"收銀機", kw:0.15, qty:1 }, { id:"e02", c:1, name:"後台電腦", kw:0.2, qty:1 }, { id:"e03", c:1, name:"路由器", kw:0.02, qty:1 },
   { id:"e04", c:2, name:"緊急照明", kw:0.03, qty:1, note:"3–4 盞合計" }, { id:"e05", c:2, name:"監視器", kw:0.08, qty:1 }, { id:"e06", c:2, name:"防盜警報", kw:0.02, qty:1 }, { id:"e07", c:2, name:"自動體外心臟電擊去顫器", kw:0.01, qty:1, note:"待機值" },
-  { id:"e08", c:3, name:"食品冷藏櫃", kw:0.6, qty:4, note:"台數為假設" }, { id:"e09", c:3, name:"開放式冷藏展示櫃", kw:1.8, qty:1 }, { id:"e10", c:3, name:"營業用冷凍櫃", kw:1.5, qty:1, note:"380V 三相" }, { id:"e11", c:3, name:"高價冷凍櫃", kw:0.5, qty:2, note:"台數為假設" }, { id:"e12", c:3, name:"廁所抽風排氣", kw:0.04, qty:1 }, { id:"e13", c:3, name:"空氣門", kw:0.4, qty:1 },
+  { id:"e08", c:3, name:"食品冷藏櫃", kw:0.6, qty:4, note:"台數為假設" }, { id:"e09", c:3, name:"開放式冷藏展示櫃", kw:1.8, qty:1, note:"380V 三相", hv:true }, { id:"e10", c:3, name:"營業用冷凍櫃", kw:1.5, qty:1, note:"380V 三相", hv:true }, { id:"e11", c:3, name:"高價冷凍櫃", kw:0.5, qty:2, note:"台數為假設" }, { id:"e12", c:3, name:"廁所抽風排氣", kw:0.04, qty:1 }, { id:"e13", c:3, name:"空氣門", kw:0.4, qty:1 },
   { id:"e14", c:4, name:"熱水開飲機", kw:1.5, qty:1, note:"功率依紀錄" }, { id:"e15", c:4, name:"關東煮機", kw:1.25, qty:1, note:"功率依紀錄" }, { id:"e16", c:4, name:"蒸包機", kw:1.025, qty:1, note:"功率依紀錄" }, { id:"e17", c:4, name:"茶葉蛋電鍋", kw:0.9, qty:1 }, { id:"e18", c:4, name:"熱狗機", kw:1.0, qty:1 }, { id:"e19", c:4, name:"微波爐", kw:2.85, qty:2, note:"功率依紀錄，台數為假設" },
   { id:"e20", c:5, name:"咖啡機", kw:3.0, qty:1, note:"功率依紀錄" }, { id:"e21", c:5, name:"霜淇淋機", kw:2.0, qty:1 }, { id:"e22", c:5, name:"製冰機", kw:0.8, qty:1 }, { id:"e23", c:5, name:"多媒體事務機", kw:0.5, qty:1 }, { id:"e24", c:5, name:"空調系統", kw:2.5, qty:3, note:"合計額定 7.5 kW" }, { id:"e25", c:5, name:"非緊急照明", kw:1.2, qty:1 }, { id:"e26", c:5, name:"招牌燈", kw:0.5, qty:1 } ];
 const eqKC = items => { const o={1:0,2:0,3:0,4:0,5:0}; (items||[]).forEach(x=>{ if(x.on) o[x.c]=(o[x.c]||0)+(+x.kw||0)*(+x.qty||0); }); for(const k in o) o[k]=+o[k].toFixed(3); return o; };
 const KC_FULL = eqKC(EQ_DEF.map(x=>({ ...x, on:true })));
-const eqItems = () => ST("soc").eq?.items || EQ_DEF.map(x=>({ ...x, on:true }));
+const HV_IDS = ["e09","e10"], isHV = x => !!x && (x.hv || HV_IDS.includes(x.id));   // Karen 1210（9）：需要 380V 三相的設備
+const eqArr = st => Array.isArray(st?.eq)? st.eq : (st?.eq?.items||[]);
+const hvKwOf = st => eqArr(st).filter(x=>x.on && isHV(x)).reduce((a,x)=>a+(+x.kw||0)*(+x.qty||0),0);
+let SIM_HV_AT = null;
+const HV_NEED = n => n.kind==="freezer" || n.kind==="freezer3";   // 冷凍櫃需求需要 380V 三相   // 模擬中：最早有 380V 三相電源接上的時間（門市儲能不算）
+const EQ_AUTO = ["e01","e02","e04"];   // Karen 1210（18）：17:30 停電後系統自動切換，只剩收銀機（POS）、後台電腦、緊急照明
+const KC_AUTO = eqKC(EQ_DEF.map(x=>({ ...x, on:EQ_AUTO.includes(x.id) })));
+const AUTO_TXT = `停電後系統自動切換：只開緊急照明・收銀機（POS）・後台電腦（${+(KC_AUTO[1]+KC_AUTO[2]).toFixed(2)} kW）`;
+const eqItems = () => ST("soc").eq?.items || EQ_DEF.map(x=>({ ...x, on:EQ_AUTO.includes(x.id) }));
 const eqTotal = items => Object.values(eqKC(items)).reduce((a,b)=>a+b,0);
 const eqSummary = items => { items=items||eqItems(); return `開 ${items.filter(x=>x.on).length} 項設備・${(+eqTotal(items).toFixed(2))} kW`; };
 const tiersToKC = t => ({ 1: t?.[1]!==false? 2.0:0, 2:0, 3: t?.[2]!==false? 2.5:0, 4:0, 5: t?.[3]!==false? 10.5:0 });   // 舊版一／二／三級紀錄（相容）
-const kcOf = st => st?.kc || (st?.tiers? tiersToKC(st.tiers) : KC_FULL);
+const kcOf = st => st?.kc || (st?.tiers? tiersToKC(st.tiers) : KC_AUTO);
 const TIERS = [
   { t:1, name:"一級", sub:"最後才關", kw:2.0,  devs:"收銀・網路・緊急照明・衛星・藥品冰箱・高價冷凍櫃・AED" },
   { t:2, name:"二級", sub:"有餘電才開", kw:2.5, devs:"手機充電區・飲水機・食品冷藏櫃 1～2 台" },
@@ -1958,7 +2024,8 @@ const TIERS = [
 ];
 const LOADS = {
   oxygen:  { name:"製氧機", unit:"台", kw:0.45, scope:"插座供電", risk:1 },
-  cpap:    { name:"呼吸器", unit:"台", kw:0.075, scope:"插座供電", risk:1 },
+  cpap:    { name:"正壓呼吸器", unit:"台", kw:0.075, scope:"插座供電", risk:1 },
+  freezer3:{ name:"營業用冷凍櫃（380V 三相）", unit:"台", kw:1.5, scope:"門市設備", risk:5 },
   insulin: { name:"胰島素冷藏", unit:"份", kw:0.175/24, scope:"冰箱冷藏", risk:2 },
   fridge:  { name:"疫苗冰箱", unit:"台", kw:0.75/24, scope:"插座供電", risk:3 },
   phones:  { name:"手機充電", unit:"支／時", kw:0.0175, scope:"插座供電", risk:4 },
@@ -1966,11 +2033,13 @@ const LOADS = {
 };
 /* 手冊狀況卡 1-B 與附錄六的需求（18:30 起） */
 const NEEDS = [
-  { id:"N1", svc:"人次／時", eq:"手機充電插座", urg:null, urgWhy:"", kind:"phones",  qty:13, who:"門口排隊民眾", title:"排隊的人要充手機、報平安", src:"表 3-1；圖 8-1：20 個插座，每小時最多約 13 支", order:1 },
-  { id:"N2", svc:"人", eq:"製氧機插座", urg:30, urgWhy:"隨身電池只剩約 30 分鐘", kind:"oxygen",  qty:1,  who:"走進門市的家屬", title:"女兒推著使用製氧機的父親", src:"狀況卡 1-B", order:2 },
-  { id:"N3", svc:"人", eq:"冰箱冷藏（胰島素）", urg:180, urgWhy:"保冷劑約撐 3 小時", kind:"insulin", qty:12, who:"走進門市的家屬", title:"十幾位家屬帶著需冷藏的胰島素", src:"狀況卡 1-B（以 12 個冷藏盒計）", order:3 },
-  { id:"N4", svc:"間診所", eq:"疫苗冰箱插座", urg:120, urgWhy:"疫苗冰箱斷電約 2 小時會超溫", kind:"fridge",  qty:1,  who:"附近診所", title:"附近診所借電冷藏疫苗", src:"狀況卡 1-B", order:4, roster:true },
-  { id:"N7", svc:"間鄰店", eq:"冷凍櫃（鄰店商品）", urg:120, urgWhy:"冷凍櫃溫度上升，約 2 小時融化", kind:"freezer", qty:1, who:"隔壁門市", title:"鄰店上萬元冰淇淋要寄放冷凍", src:"備用卡 1-E", order:7 },
+  { id:"N0", svc:"台", eq:"營業用冷凍櫃（本店）", urg:60, urgWhy:"斷電一個多小時，冷凍食品開始退冰", kind:"freezer3", qty:1, who:"本店店長", title:"本店冷凍櫃裡的冷凍食品要不要救", src:"Karen 1210：取代狀況卡 1-C", order:0, first:true, lead:"店裡的營業用冷凍櫃已經斷電一個多小時，冷凍食品開始退冰。冷凍櫃是 380V 三相，門市儲能帶不動。" },
+  { id:"N1", svc:"人次／時", eq:"手機充電插座", urg:null, urgWhy:"", kind:"phones",  qty:13, who:"門口排隊民眾", title:"排隊的人要充手機、報平安", lead:"天黑了，門口排隊的人越來越多，大家都想替手機充電、跟家人報平安。", src:"表 3-1；圖 8-1：20 個插座，每小時最多約 13 支", order:1 },
+  { id:"N2", svc:"人", eq:"製氧機插座", urg:30, urgWhy:"隨身電池只剩約 30 分鐘", kind:"oxygen",  qty:1,  who:"走進門市的家屬", title:"女兒推著使用製氧機的父親", lead:"一位女兒推著輪椅上的父親衝進門市，父親的製氧機隨身電池只剩約 30 分鐘。", src:"狀況卡 1-B", order:2 },
+  { id:"N3", svc:"人", eq:"冰箱冷藏（胰島素）", urg:180, urgWhy:"保冷劑約撐 3 小時", kind:"insulin", qty:12, who:"走進門市的家屬", title:"十幾位家屬帶著需冷藏的胰島素", lead:"十幾位家屬拎著保冷袋進門，裡面是需要冷藏的胰島素，保冷劑大約只能再撐 3 小時。", src:"狀況卡 1-B（以 12 個冷藏盒計）", order:3 },
+  { id:"N4", svc:"間診所", eq:"疫苗冰箱插座", urg:120, urgWhy:"疫苗冰箱斷電約 2 小時會超溫", kind:"fridge",  qty:1,  who:"附近診所", title:"附近診所借電冷藏疫苗", lead:"附近診所的護理師跑來：疫苗冰箱斷電了，大約 2 小時就會超溫。", src:"狀況卡 1-B", order:4, roster:true },
+  { id:"N7", svc:"間鄰店", eq:"冷凍櫃（鄰店商品）", urg:120, urgWhy:"冷凍櫃溫度上升，約 2 小時融化", kind:"freezer", qty:1, who:"隔壁門市", title:"鄰店上萬元冰淇淋要寄放冷凍", lead:"隔壁門市的店長跑來，問能不能把一櫃上萬元的冰淇淋寄放在這裡的冷凍櫃。", src:"備用卡 1-E", order:7 },
+  { id:"N8", svc:"人", eq:"正壓呼吸器插座", urg:60, urgWhy:"睡覺一定要用，電池約撐 1 小時", kind:"cpap", qty:1, who:"附近居民", title:"附近居民帶著正壓呼吸器來借電", src:"Karen 1210：原狀況卡 1-D", order:8, lead:"一位附近居民帶著正壓呼吸器走進門市：晚上睡覺一定要用，家裡停電，電池大約只撐 1 小時。" },
 ];
 /* 外部電源種類（組合卡用） */
 const SRC_TYPES = {
@@ -2018,7 +2087,7 @@ const DRAWS = [
 ];
 const SOURCES = [];
 /* 技術說明清單：門市儲能（不進授權流程）＋ 店前電動車、門口換電站（還沒抽也先列出）＋之後抽到的外部電源 */
-const LOADFIT_PH = "例如：一級的收銀機、網路、藥品冰箱；不適合空調、微波爐";
+const LOADFIT_PH = "例如：收銀機、網路、藥品冰箱；不適合空調、微波爐";
 const VOLTS = ["110V 單相","220V 單相","380V 三相"];
 const voltTxt = p => (p?.volt||[]).join("、");
 const EQUIPS = ["V2L 放電槍","延長線","轉換開關（ATS）","逆變器","放電模組","運輸車","不需要額外設備","其他"];
@@ -2062,7 +2131,7 @@ function drawLock(id){
   if(id==="ev"||id==="swap"||id==="mob") return D(id)? "" : (c.seg===1 && flowStep()?.k===id)? "" : id==="swap" && c.seg===1 && D("ev")? "" : id==="mob" && c.seg===1 && D("ev") && D("swap")? "" : "技術組說明店前電動車、門口換電站後";
   if(id==="pool-sup") return openReq()? "社會組請求中，等技術組指定" : "狀況卡 1-B 社會組請求後，由技術組指定";
   if(id==="pool-need") return !needsOn()? "狀況卡 1-B 後" : (c.needDraw||c.needsListed)? "" : "先抽需求組合卡";
-  if(id==="attack") return (c.injects||[]).includes("1C")? "" : "先發出備用卡 1-C";
+  if(id==="attack") return "";   // Karen 1210：1-C 已刪除
   return "";
 }
 function drawWaitLabel(id){ return "等主持人抽籤"; }
@@ -2308,7 +2377,8 @@ function doNeedOne(){   // 新版：一次抽一張需求卡
   if(S.rolling) return; if(S.ctl.needDraw?.end){ toast("需求已抽完"); return; } if(needPending()){ toast("先等社會組決定上一張需求"); return; }
   const pool=poolLeft("need"); if(!pool.length){ toast("需求池沒有卡了"); return; }
   const rnd=()=>{ try{ const u=new Uint32Array(1); crypto.getRandomValues(u); return u[0]/4294967296; }catch(e){ return Math.random(); } };
-  const pick=pool[Math.floor(rnd()*pool.length)]; S.rolling="needcombo"; render();
+  const first=!(S.ctl.needDraw?.ids||[]).length? pool.find(x=>x.first) : null;   // Karen 1210：第一張固定本店冷凍櫃，第二張起隨機
+  const rest=pool.filter(x=>!x.first), pick=first || (rest.length? rest : pool)[Math.floor(rnd()*(rest.length? rest.length : pool.length))]; S.rolling="needcombo"; render();
   let k=0; const iv=setInterval(()=>{ const el=$('[data-roll="needcombo"]'); if(el) el.textContent=poolLabel("need",pool[(k++)%pool.length]); },110);
   setTimeout(async()=>{ clearInterval(iv); const nd=S.ctl.needDraw||{}, at=nowM(); await ctlUpdate({ needDraw:{ one:true, ids:[ ...(nd.ids||[]), pick.id ], ats:{ ...(nd.ats||{}), [pick.id]:at }, at:nd.at??at, ts:Date.now(), last:pick.id, end:null } }); S.rolling=null; S.flash="pool-need"; render(); setTimeout(()=>{ S.flash=null; },1700); },1500);
 }
@@ -2324,8 +2394,9 @@ function outage(){ const d=D("attack"); if(!d || !d.o.hit) return null; const of
 /* ---------- 模擬（逐分鐘 17:30 → 23:30） ---------- */
 function parts(st, needs, m, served){
   const o={ c1:0, c2:0, c3:0, c4:0, c5:0, out:0 }; { const kc=kcOf(st); for(let c=1;c<=5;c++) o["c"+c]=kc[c]||0; }
+  if(SIM_HV_AT==null || m<SIM_HV_AT) eqArr(st).forEach(x=>{ if(x.on && isHV(x)) o["c"+x.c]=Math.max(0,o["c"+x.c]-(+x.kw||0)*(+x.qty||0)); });
   { let sh=(S.st?.soc?.shed||[]).filter(x=>x.at<=m).reduce((a,x)=>a+x.kw,0); for(const k of ["c5","c4","c3","c2","c1"]){ if(sh<=0) break; const d=Math.min(o[k],sh); o[k]-=d; sh-=d; } }
-  if(!S.ctl?.corr?.open?.void){ const nd=S.st?.soc?.needDec||{}; needs.forEach(n=>{ const off=nd[n.id]?.off; if(n.at<=m && !(off && off.at<=m)) o.out += Math.min(n.qty, served?.[n.id]||0)*LOADS[n.kind].kw; }); }
+  if(!S.ctl?.corr?.open?.void){ const nd=S.st?.soc?.needDec||{}; needs.forEach(n=>{ const off=nd[n.id]?.off; if(n.at<=m && !(off && off.at<=m) && !(HV_NEED(n) && (SIM_HV_AT==null || m<SIM_HV_AT))) o.out += Math.min(n.qty, served?.[n.id]||0)*LOADS[n.kind].kw; }); }
   return o;
 }
 let runCache={ key:"", val:null };
@@ -2335,6 +2406,7 @@ function simCore(T, o){
   const soc=ST("soc"), needs=needList(), log=(soc.log||[]).slice().sort((a,b)=>a.t-b.t), served=o.served||{};
   const arr=[], wait=[], fail=[];
   allSources().forEach(s=>{ const pp=pipe(s.id); if(pp.x?.at!=null) arr.push({ ...s, ...pp.x }); else if(pp.x?.st==="fail") fail.push(s); else wait.push(s); });
+  SIM_HV_AT = arr.filter(a=>a.st!=="fail" && (ST("tech").prop?.[a.id]?.volt||[]).includes("380V 三相")).reduce((t,a)=> t==null||a.at<t? a.at : t, null);
   arr.unshift(UPS_SRC());   // UPS 停電當下即供電，最多 2 kW，約 30 分鐘
   if(o.exclude) for(let i=arr.length-1;i>=0;i--) if(o.exclude.includes(arr[i].id)) arr.splice(i,1);
   if(o.extra) o.extra.forEach(x=>{ if(!arr.some(a=>a.id===x.id)) arr.push({ ...x, st: x.at<=T?"live":"coming" }); });
@@ -2363,7 +2435,7 @@ function simCore(T, o){
   const accIds = needOne()? new Set(needAccepted().map(n=>n.id)) : null;
   const unmet=needs.filter(n=>n.at<=Math.max(T,T1B) && (!accIds || accIds.has(n.id))).map(n=>({ ...n, miss:n.qty-(ovd?0:Math.min(n.qty,served[n.id]||0)) })).filter(n=>n.miss>0);
   const ghost=unmet.reduce((s,n)=>s+n.miss*LOADS[n.kind].kw*hrs,0);
-  return { T, cap, arr, wait, fail, segs, firstDark, darkFrom0, darkNow:!lit[Math.min(Tm,SUNRISE-1)], usedNow, kwNow, fut, supTot, demTot, diff:supTot-demTot, unmet, ghost, needs, ok:firstDark==null, out, served };
+  return { hvAt:SIM_HV_AT, T, cap, arr, wait, fail, segs, firstDark, darkFrom0, darkNow:!lit[Math.min(Tm,SUNRISE-1)], usedNow, kwNow, fut, supTot, demTot, diff:supTot-demTot, unmet, ghost, needs, ok:firstDark==null, out, served };
 }
 /* 依社會組送出的排序，系統自動分配：在不讓門市提早電量耗盡的前提下，照順位接住需求 */
 let allocCache={ key:"", val:null };
@@ -2406,7 +2478,8 @@ const tillIf = sv => { const r=run(undefined,{ served:sv }); return r.firstDark=
 const balDiff = () => { try{ return run().diff; }catch(e){ return null; } };
 const tlPct = m => Math.max(0,Math.min(100,m/SUNRISE*100));
 const firstShed = () => { const l=(ST("soc").log||[]).slice().sort((a,b)=>a.t-b.t).find(x=>kcOf(x)[5]===0); return l? l.t : null; };
-function cardReleased(sc){ const c=S.ctl; if(!c || c.seg<0) return false; if(sc.kind==="spare") return (c.injects||[]).includes(sc.id); if(sc.inject) return c.seg>=sc.seg && !!c.cards?.[sc.id]; return c.seg>=sc.seg; }
+const DROP_CARDS=["1C","1D","1E"];   // Karen 1210（20）：刪除狀況卡 1-C、1-D、1-E
+function cardReleased(sc){ const c=S.ctl; if(DROP_CARDS.includes(sc.id)) return false; if(!c || c.seg<0) return false; if(sc.kind==="spare") return (c.injects||[]).includes(sc.id); if(sc.inject) return c.seg>=sc.seg && !!c.cards?.[sc.id]; return c.seg>=sc.seg; }
 /* 1-C／1-D／1-E：主持人發卡 → 情境時間跳到該卡時刻並暫停 → 各組依序回答（快卡倒數 3 分鐘）→ 全部送出後時間繼續走 */
 const QUICK_MS = 3*60000;
 const cardQs = id => SCARDS.find(x=>x.id===id)?.qs || [];
@@ -2436,8 +2509,8 @@ const isOut = () => !!S.ctl && (S.ctl.seg>=1 || !!S.ctl.outage || !!S.ctl.read)
 /* Karen 1209：按「發出狀況卡 1-A：全市停電」後，現場實況先維持有電 4 秒，再播約 10 秒停電動畫，之後才變暗、跳出停電卡 */
 const BO_DELAY=4000, BO_MS=10600;
 const boHold = () => { const o=S.ctl?.outage; return !!o && S.ctl.seg===0 && !S.ctl.read && Date.now()-(o.ts||0) < BO_DELAY+BO_MS; };;   // 發出狀況卡 1-A 才停電（宣讀情境在停電之後）
-const FLOW_ORDER = { 0:["outage","read","unmod","cerh"], 1:["batt","demo","ev","plan","mode","to1b"], get 2(){ return needOne()? ["needs","needdec","c1C","c1D","more","pick","prop","c1E","toend"] : ["needs","more","pick","prop","rank","toend"]; }, 3:["wall"] };
-const FLOW_LABEL = { outage:["host","發出狀況卡 1-A：全市停電"], c1C:["host","發出狀況卡 1-C（19:00 快卡）"], c1D:["host","發出狀況卡 1-D（19:30）"], c1E:["host","發出狀況卡 1-E（20:30）"], cq:["soc","回答狀況卡"], unmod:["host","未經改造的門市：最多撐 30 分鐘～2 小時"], cerh:["host","揭曉：CERH 改造門市，進入狀況卡 1-A"], spare:["host","備用卡"], attack:["host","抽「網攻」"], read:["host","宣讀情境"], batt:["host","抽「儲能電量」"], start:["host","發出狀況卡 1-A"], auth1:["gov","回答：店長有權自己決定嗎？"], demo:["tech","技術說明：店前電動車、門口換電站、移動式儲能"], plan:["tech","電源方案：降到哪一級"], more:["soc","決定要不要請技術組找更多外部電源"], pick:["tech","指定外部電源"], supdraw:["host","指定外部電源"], combo:["host","抽資源卡（至少 2 張）"], ev:["host","抽三種外部電源的電量（一次抽完）"], swap:["host","抽「門口換電站」電量"], mob:["host","抽「移動式儲能」電量"], prop:["tech","技術說明：新的外部電源"], sat:["tech","啟用門市衛星"], auth:["gov","授權外部電源"], mode:["soc","決定營運模式"], to1b:["host","發出狀況卡 1-B（18:30）"], needs:["host","抽需求卡"], needdec:["soc","決定接不接受這項需求"], rank:["soc","需求排序"], toend:["host","第一階段成果展示（23:30）"], wall:["host","成果展示（在成果牆）"] };
+const FLOW_ORDER = { 0:["outage","read","unmod","cerh"], 1:["batt","demo","ev","plan","mode","to1b"], get 2(){ return needOne()? ["needs","needsrc","needdec","more","pick","prop","toend"] : ["needs","more","pick","prop","rank","toend"]; }, 3:["wall"] };
+const FLOW_LABEL = { needsrc:["tech","判定供電來源"], outage:["host","發出狀況卡 1-A：全市停電"], c1C:["host","發出狀況卡 1-C（19:00 快卡）"], c1D:["host","發出狀況卡 1-D（19:30）"], c1E:["host","發出狀況卡 1-E（20:30）"], cq:["soc","回答狀況卡"], unmod:["host","未經改造的門市：最多撐 30 分鐘～2 小時"], cerh:["host","揭曉：CERH 改造門市，進入狀況卡 1-A"], spare:["host","備用卡"], attack:["host","抽「網攻」"], read:["host","宣讀情境"], batt:["host","抽「儲能電量」"], start:["host","發出狀況卡 1-A"], auth1:["gov","回答：店長有權自己決定嗎？"], demo:["tech","技術說明：店前電動車、門口換電站、移動式儲能"], plan:["tech","電源方案：能撐到幾點"], more:["soc","決定要不要請技術組找更多外部電源"], pick:["tech","指定外部電源"], supdraw:["host","指定外部電源"], combo:["host","抽資源卡（至少 2 張）"], ev:["host","抽三種外部電源的電量（一次抽完）"], swap:["host","抽「門口換電站」電量"], mob:["host","抽「移動式儲能」電量"], prop:["tech","技術說明：新的外部電源"], sat:["tech","啟用門市衛星"], auth:["gov","授權外部電源"], mode:["soc","決定營運模式"], to1b:["host","發出狀況卡 1-B（18:30）"], needs:["host","抽需求卡"], needdec:["soc","決定接不接受這項需求"], rank:["soc","需求排序"], toend:["host","第一階段成果展示（23:30）"], wall:["host","成果展示（在成果牆）"] };
 const SAY = {
   c1C:"19:00 快卡（店長倒數 3 分鐘，不做技術示範）：冷凍冷藏櫃是 380V 三相，單相儲能帶不動；隔壁店長想寄放冰淇淋，門口民眾等著冷藏胰島素。發卡後時間跳到 19:00 並暫停，店長送出後繼續。",
   c1D:"19:30「最後一盞燈」：製氧機、正壓呼吸器、診所疫苗。先請技術組依題目列出的電量與設備，示範能撥多少電、移動式儲能何時到，再請社會組說明排序。發卡後時間跳到 19:30 並暫停，兩組送出後繼續。",
@@ -2453,19 +2526,20 @@ const SAY = {
   start:"狀況卡 1-A：全黑、斷訊，店長只能自己決定。發出後時間開始走，先抽儲能電量，再請技術組示範；每一組送出後才換下一組，討論久時主持人可以暫停時間。",
   auth1:"請治理組先回答：總部失聯時，店長有權自己決定嗎？",
   demo:"請技術組上台做技術說明：停電當下最可能接進門市的三種外部電源——店前電動車、門口換電站、移動式儲能——能不能用、適合哪些負載、要什麼設備、有什麼限制。",
-  plan:"請技術組用抽到的電量示範：降到哪一級，能不能撐到 23:30？",
+  plan:"請技術組用抽到的電量示範：要開哪些設備，能不能撐到 23:30？",
   more:"需求比電還多。請社會組決定：要不要請技術組找更多外部電源？之後也可以隨時再請求。",
   pick:"社會組請技術組找更多外部電源。請技術組從供給池指定要用的電源，再逐一做技術說明。",
   supdraw:"從供給池指定要加入的外部電源，交給技術組再做一次技術說明。可以指定不只一個。",
   ev:"一次抽出店前電動車、門口換電站、移動式儲能三種外部電源能借出多少電。",
-  swap:"再看門口換電站能借出多少電。", mob:"最後看移動式儲能還剩多少電（剩餘電量 50–100%）。抽完時間開始走，接著請技術組用抽到的電量示範降到哪一級。",
+  swap:"再看門口換電站能借出多少電。", mob:"最後看移動式儲能還剩多少電（剩餘電量 50–100%）。抽完時間開始走，接著請技術組用抽到的電量示範能撐到幾點。",
   combo:"從供給池抽資源卡，看看今晚實際有哪些外部電源。至少抽 2 張，抽滿 2 張時間開始走。",
-  prop:"請技術組逐一說明技術組指定的外部電源：能不能用、適合哪一級負載、要什麼設備、有什麼限制。",
+  prop:"請技術組逐一說明技術組指定的外部電源：能不能用、適合哪些設備、要什麼設備、有什麼限制。",
   sat:"治理組選擇用門市衛星送授權。請技術組先啟用門市衛星，授權才送得到店長手上。",
   auth:"請治理組決定每個電源由誰負責、授權怎麼送到店長手上。送達方式不同，電能用的時間也不同。",
-  mode:"請社會組依外部電源的量、技術組的判定與可用時間，決定營運模式。提醒：等一下可能會有大量需求湧入。",
+  mode:"停電後系統已自動切換，只開緊急照明、收銀機與後台電腦。請社會組依外部電源的量、技術組的判定與可用時間，決定要再加開哪些設備。提醒：等一下可能會有大量需求湧入。",
   to1b:"1-A 完成。可以讓時間繼續走到 18:30，看外部電源陸續接上；或直接發出狀況卡 1-B：傍晚 6 點半，門外的需求比電還多。",
   needs:"18:30 需求湧入。從需求池一張一張抽出需求卡，每抽一張請社會組決定接不接受；抽到的需求超過門市當下的可用餘電，「需求抽完」才能按。",
+  needsrc:"請技術組先判定：這項需求由哪個電源供電？技術上做不到可以直接駁回（駁回就不用輪到社會組）。",
   needdec:"請社會組決定：接不接受這項需求？先接受的先供電；電不夠時，後接受的可能接不住。",
   rank:"技術組說明完新的外部電源。請社會組討論電不夠時誰先，排好順序，再依目前電量決定開放到第幾順位，結算後送出。",
   toend:"時間會繼續走到 23:30。可以等外部電源接上、看需求接不接得住，再進入成果展示。",
@@ -2485,22 +2559,20 @@ function flowStep(){
   if(c.seg===1){
     if(!techR1Done()){ const m=R1_IDS().find(id=>!ST("tech").prop?.[id]); return mk("demo",null,{ tab:"demo", target:"src-"+m }); }
     if(!srcDrawn()) return mk("ev");
-    if(!demoDone()) return mk("plan","電源方案：用抽到的電量試算降到哪一級",{ tab:"src", target:"demo" });
+    if(!demoDone()) return mk("plan","電源方案：用抽到的電量試算能撐到幾點",{ tab:"src", target:"demo" });
     const tp=allSources().filter(d=>{ const pp=pipe(d.id); return !pp.p || pp.ret; });
     if(tp.length) return mk("prop",`技術說明：${tp.map(d=>d.name).join("、")}`,{ tab:"demo", target:"src-"+tp[0].id, ids:tp.map(d=>d.id) });
     if(!sentQ("soc","1A-1")) return mk("mode","決定營運模式（選擇要開的設備）",{ tab:"dec", target:"q-1A-1" });
     return mk("to1b");
   }
   if(c.seg===2 && needOne()){
-    const pd=needPending(); if(pd) return mk("needdec",`決定接不接受：${pd.title}`,{ tab:"need", target:"need-"+pd.id, id:pd.id });
+    const pd=needPending(); if(pd && !needJudge(pd.id)) return mk("needsrc",`判定供電來源：${pd.title}`,{ tab:"need", target:"need-"+pd.id, id:pd.id }); if(pd) return mk("needdec",`決定接不接受：${pd.title}`,{ tab:"need", target:"need-"+pd.id, id:pd.id });
     if(socReqs().length){ if(openReq()) return mk("pick",null,{ tab:"demo", target:"pick" });
       const tp=allSources().filter(d=>{ const pp=pipe(d.id); return !pp.p || pp.ret; }); if(tp.length) return mk("prop",`技術說明：${tp.map(d=>d.name).join("、")}`,{ tab:"demo", target:"src-"+tp[0].id, ids:tp.map(d=>d.id) }); }
     if(!c.needDraw?.end) return mk("needs", c.needDraw? `抽下一張需求卡，或按「需求抽完」（已抽 ${needList().length} 張）` : "抽第一張需求卡");
-    { const st=cardStep(mk,"1C")||cardStep(mk,"1D"); if(st) return st; }
     if(!moreDecided()) return mk("more",null,{ tab:"need", target:"more" });
     if(openReq()) return mk("pick",null,{ tab:"demo", target:"pick" });
     { const tp=allSources().filter(d=>{ const pp=pipe(d.id); return !pp.p || pp.ret; }); if(tp.length) return mk("prop",`技術說明：${tp.map(d=>d.name).join("、")}`,{ tab:"demo", target:"src-"+tp[0].id, ids:tp.map(d=>d.id) }); }
-    { const st=cardStep(mk,"1E"); if(st) return st; }
     return mk("toend");
   }
   if(c.seg===2){ if(!c.needDraw && !c.needsListed) return mk("needs");
@@ -2524,13 +2596,15 @@ const stepIdx = k => (FLOW_ORDER[S.ctl?.seg]||[]).indexOf(k);
 const curIdx = () => stepIdx(flowStep()?.k);
 const needOne = () => !!S.ctl && !S.ctl.needsListed && (!S.ctl.needDraw || !!S.ctl.needDraw.one);   // 新版：逐張抽需求卡（舊場次的組合卡／排序仍相容）
 const nidOf = id => NEEDS.some(n=>n.id===id)? id : "c-"+id;
-const needDecs = () => ST("soc").needDec||{};
+const needJudge = id => (ST("tech").needJudge||{})[id] || null;   // Karen 1210（19）：技術組先判定供電來源或駁回
+const needDecs = () => { const d={ ...(ST("soc").needDec||{}) }; Object.entries(ST("tech").needJudge||{}).forEach(([id,j])=>{ if(j?.v==="reject" && !d[id]) d[id]={ v:"reject", by:"tech", why:j.why, at:j.at, ts:j.ts }; }); return d; };
+const njSrcName = j => !j? "" : j.src==="store"? "門市儲能" : (allSources().find(x=>x.id===j.src)?.name||"外部電源");
 const needAccepted = () => { const d=needDecs(); return needList().filter(n=>d[n.id]?.v==="accept").sort((a,b)=>(d[a.id].ts||0)-(d[b.id].ts||0)); };
 const needPending = () => needList().find(n=>!needDecs()[n.id]) || null;
 const needOrderIds = () => needOne()? [ ...needAccepted().map(n=>n.id), ...needList().filter(n=>needDecs()[n.id]?.v==="reject").map(n=>n.id) ] : (ST("soc").rank?.order||[]);
-const NEED_KW = { phones:["手機","充電","插座"], oxygen:["製氧","醫療","維生","插座"], cpap:["呼吸","醫療","維生","插座"], insulin:["胰島素","冷藏","冰箱","藥"], fridge:["疫苗","冷藏","冰箱","插座"], freezer:["冷凍","冰淇淋"] };
+const NEED_KW = { freezer3:["冷凍"], phones:["手機","充電","插座"], oxygen:["製氧","醫療","維生","插座"], cpap:["呼吸","醫療","維生","插座"], insulin:["胰島素","冷藏","冰箱","藥"], fridge:["疫苗","冷藏","冰箱","插座"], freezer:["冷凍","冰淇淋"] };
 function needSrcs(n){   // 技術組認可（可行／有條件可行）且「適合負載類型」寫到這類需求的外部電源；Karen 1210：冷凍櫃另需「適用電壓」選 380V 三相
-  const kw=NEED_KW[n.kind]||[]; return allSources().filter(d=>{ const p=ST("tech").prop?.[d.id]; if(!p || p.verdict==="不可行") return false; if(n.kind==="freezer") return (p.volt||[]).includes("380V 三相"); const t=loadsTxt(p); return !!t && kw.some(k=>t.includes(k)); });
+  const kw=NEED_KW[n.kind]||[]; return allSources().filter(d=>{ const p=ST("tech").prop?.[d.id]; if(!p || p.verdict==="不可行") return false; if(n.kind==="freezer"||n.kind==="freezer3") return (p.volt||[]).includes("380V 三相"); const t=loadsTxt(p); return !!t && kw.some(k=>t.includes(k)); });
 }
 const needsOn = () => !!S.ctl && (S.ctl.seg>=2 || !!S.ctl.needsListed);
 const RANK_RULES = {
@@ -2837,7 +2911,7 @@ function checkStories(){
   EVENTS.filter(e=>e.story && T>=e.t).forEach(e=>queueStory({ id:"ev"+e.t, kicker:hm(e.t), title:e.title, text:e.text }));
   SCARDS.filter(cardReleased).forEach(sc=>(sc.id==="1A" && S.seen.has("sc1A"))? null : queueStory(sc.id==="1A"? card1AStory(g, sc) : sc.kind==="spare"? spareStory(g, sc) : { id:"sc"+sc.id, kicker:sc.title+(sc.time?"・"+sc.time:""), title:sc.sub, text:sc.story, btn: sc.qs.some(q=>q.g===g)?"去作答":"知道了", cls:sc.kind==="spare"?"alarm":"", then:()=>{ if(sc.kind==="spare") S.tab="qa"; else if(sc.qs.some(q=>q.g===g)) S.tab="dec"; } }));
   if(c.seg>=2 && c.seg<3 && needOne()){ const n=needPending(); if(n){ const L=LOADS[n.kind], i=needList().indexOf(n);
-    queueStory({ id:"need1-"+n.id+"-"+(c.needDraw?.ts||0), kicker:`狀況卡 1-B・需求卡 ${i+1}`, title:n.title, text:`${n.who}：${L.name} ${n.qty} ${L.unit}・約 ${fmt1(needKwh({ ...n, builtin:true }))} 度${n.urg!=null?`
+    queueStory({ id:"need1-"+n.id+"-"+(c.needDraw?.ts||0), kicker:`狀況卡 1-B・需求卡 ${i+1}`, title:n.title, text:`${n.lead? n.lead+"\n\n" : ""}${n.who}：${L.name} ${n.qty} ${L.unit}・約 ${fmt1(needKwh({ ...n, builtin:true }))} 度${n.urg!=null?`
 ${n.urg} 分鐘內需要：最晚 ${hm(n.at+n.urg)} 要有電（${n.urgWhy}）`:""}`, warn: g==="soc"? "請社會組到【需求】決定接不接受（先接受的先供電）" : "", btn: g==="soc"? "帶我去" : "知道了", btn2: g==="soc"? "稍後" : undefined, cls:"draw", then:()=>{ if(g==="soc"){ S.tab="need"; render(); } } }); } }
   if(c.seg>=2 && c.seg<3 && c.needDraw && !c.needDraw.one && !ST("soc").rank?.sent) queueStory({ id:"needs-"+(c.needDraw.ts||0), kicker:"狀況卡 1-B・需求組合卡", title:`抽到 ${needList().length} 項需求，比門市的電還多`, text:(g==="soc"? "到「外部需求」頁排出先後、拉開放線、結算後送出。\n" : g==="tech"? "社會組正在排序；外部電源接上的時間會影響誰接得住。\n" : g==="gov"? "社會組開放插座或冰箱後，授權討論頁會出現新題目。\n" : "")+needList().map(n=>`・${n.title}：${LOADS[n.kind].name} ${n.qty} ${LOADS[n.kind].unit}${n.urg!=null?`（最晚 ${hm(n.at+n.urg)} 要有電）`:""}`).join("\n"), btn: g==="soc"?"去排序":"知道了", then:()=>{ if(g==="soc") S.tab="need"; } });
   { const pend=allSources().some(d=>{ const pp=pipe(d.id); return !pp.p || pp.ret; }), res=ST("tech").resolved||0, rq=socReqs().length;
@@ -3008,7 +3082,7 @@ function introResHTMLold(){ const r=introRes(); if(!r) return "";
     <div class="small">引進：${r.inn.map(x=>`${esc(x.d.name)} ${fmt1(x.d.kwh)} 度（${resWhen(x)}）`).join("、")||"—"}</div>${r.out.length?`<div class="small muted">未採用：${r.out.map(x=>esc(x.d.name)).join("、")}</div>`:""}</div>`; }
 function techPlanHTML(){
   const d=demoState(), L=DEMO_LOADS.find(x=>x.k===d.load), on=planSrc().filter(x=>d.src.includes(x.k));
-  return `<div class="small">示範時選的用電等級：<b>${esc(L?.name||"—")}</b>（${L?.kw??"—"} kW）・試算接上：${on.map(x=>esc(x.name)).join("、")||"—"}${demoDone()?`・<span class="ok">示範完成</span>`:""}</div>${introResHTML()}`;
+  return `<div class="small">示範時選的用電方案：<b>${esc(L?.name||"—")}</b>（${L?.kw??"—"} kW）・試算接上：${on.map(x=>esc(x.name)).join("、")||"—"}${demoDone()?`・<span class="ok">示範完成</span>`:""}</div>${introResHTML()}`;
 }
 function resOrderHTML(){
   const picks=ST("tech").picks||[];
@@ -3025,7 +3099,7 @@ function socOpsHTML(){
   if(m?.sent!=null){ const first=log.find(x=>!x.shed); ev.push([m.t ?? m.sent, "決定營運模式", `${eqSummary(first? first.eq : undefined)}${m.text?"・"+m.text:""}`]); }
   log.filter(x=>x.shed).forEach(x=>ev.push([x.t, "關掉設備", `${x.adj||eqSummary(x.eq)}${x.why?"・理由："+x.why:""}`]));
   (s.shed||[]).forEach(x=>ev.push([x.at, "關掉負載", `${x.kw} kW・${x.why}`]));
-  const dc=s.needDec||{}; needList().forEach(n=>{ const x=dc[n.id]; if(!x) return; ev.push([x.at, x.v==="accept"? "接受需求" : "不接受需求", `${n.title}${x.why?"・理由："+x.why:""}`]); });
+  const dc=s.needDec||{}; needList().forEach(n=>{ const x=dc[n.id]; if(!x) return; ev.push([x.at, x.by==="tech"? "技術組駁回需求" : x.v==="accept"? "接受需求" : "不接受需求", `${n.title}${x.why?"・理由："+x.why:""}`]); });
   socReqs().forEach(r=>ev.push([r.at??0, "請技術組找更多外部電源", ""])); if(s.moreSkip) ev.push([s.moreSkip.at??0, "不請求更多外部電源", ""]);
   SCARDS.filter(cardReleased).forEach(sc=>sc.qs.filter(q=>q.g==="soc" && q.id!=="1A-1").forEach(q=>{ const a=s.answers?.[q.id]; if(a?.sent!=null) ev.push([a.t ?? a.sent, `回答${sc.title.replace("狀況卡 ","")}`, `${a.choice? a.choice+"・" : ""}${a.text||""}`]); }));
   ev.sort((a,b)=>a[0]-b[0]);
@@ -3043,7 +3117,7 @@ function lvListsHTML(){
     return `<div class="ll-row"><span class="ll-n">${esc(L.name)} ${n.qty} ${esc(L.unit)}</span><span class="ll-v">${fmt1(n.qty*L.kw)} kW</span><span class="ll-s">${st}</span></div>`; }).join("");
   const r=introRes();
   return `<div class="lv-lists">${r? `<div class="ll-res"><span>資源現況</span><b class="${r.ok?"ok":"bad"}">可撐到 ${r.till}</b><span class="dim">目標 23:30</span></div>` : ""}
-    <div class="ll-h">外部資源・供給</div>${own}${sup}
+    ${(()=>{ const j=hvJudge(); return j.ok? "" : `<div class="ll-hv">⚠ ${esc(j.txt)}</div>`; })()}<div class="ll-h">外部資源・供給</div>${own}${sup}
     ${dem? `<div class="ll-h">外部資源・需求</div>${dem}` : ""}
     <div class="ll-h">超商門市設備清單<span class="ll-lg">${esc(eqSummary())}</span></div>${cats}</div>`;
 }
@@ -3733,14 +3807,15 @@ const COACH_TXT = {
   spare:"主持人發出了備用卡。到「問與答」頁看狀況，選一個答案、寫下理由，按「送出回答」。送出後回到原本的流程。",
   auth1:"狀況卡 1-A：全黑、斷訊，總部聯絡不上。選 A、B 或 C，寫下依據後按「送出回答」，送出後才輪到技術組示範。",
   demo:"到「技術說明」頁，逐一說明店前電動車、門口換電站、移動式儲能：技術判定、適合負載類型、適用電壓、需要哪些額外設備、技術考量及限制、安全條件、法規、規則、需要誰同意，每一個按「送出提案」。三個都送出後，主持人抽三種外部電源的電量。",
-  plan:"到「電源方案」頁：用主持人抽到的電量，選用電等級、勾選要接的外部電源，試算能撐到幾點（主螢幕會同步顯示）。講完按「示範完成」，換社會組決定營運模式。",
+  plan:"到「電源方案」頁：用主持人抽到的電量，選用電方案、勾選要接的外部電源，試算能撐到幾點（主螢幕會同步顯示）。講完按「示範完成」，換社會組決定營運模式。",
   more:"需求比門市的電還多。到「外部需求」頁決定：要不要請技術組找更多外部電源？之後在「外部需求」頁也可以隨時再請求。",
-  needdec:"主持人抽出一張需求卡。到「外部需求」頁決定接不接受：先接受的先供電，電不夠時後接受的可能接不住。",
+  needsrc:"主持人抽出一張需求卡。到「外部需求」頁判定由哪個電源供電；技術上做不到就按「技術不足，駁回」並寫原因。",
+  needdec:"主持人抽出一張需求卡，技術組已判定供電來源。到「外部需求」頁決定接不接受：先接受的先供電，電不夠時後接受的可能接不住。",
   pick:"社會組請你們找更多外部電源。在跳出的視窗勾選要用的外部電源，按「指定並開始技術說明」。",
   sat:"治理組選擇用門市衛星把授權送到店長手上。到「通訊資安」選頻寬分配，按「啟用・傳回災情」，授權立刻送達、電源開始計時。啟用後換回治理組。",
   prop:"技術組指定了更多外部電源。到「技術說明」頁逐一說明：技術判定、適合負載類型、適用電壓、需要哪些額外設備、技術考量及限制、安全條件、法規、規則、需要誰同意，再按「送出提案」。全部送出後換社會組決定需求。",
   auth:"每個電源選 ① 出事誰負責 ② 授權怎麼送到店長手上。送達方式不同，電源可用的時間也不同。全部授權完才輪到社會組。",
-  mode:"上面列出每個外部電源的度數、技術判定、可用時間（技術組提案送出後開始準備）。按「選擇要開的設備」勾選要開的設備（可改 kW、新增設備），寫下理由按「送出回答」。",
+  mode:"上面列出每個外部電源的度數、技術判定、可用時間（技術組提案送出後開始準備）。按「選擇要加開的設備」勾選要開的設備（預設只有自動切換的三項）（可改 kW、新增設備），寫下理由按「送出回答」。",
   rank:"今晚所有的需求都在「外部需求」頁。① 用 ↑↓ 排好先後（也可以先選原則讓系統排）② 在最下面選「開放到第幾順位」③ 按「結算」看供需結果與分數 ④ 通過後按「送出」。排序或開放範圍改過要重新結算。",
 };
 const qTitle = q => { const sc=SCARDS.find(x=>x.qs.includes(q)); return sc? sc.title : ""; };
@@ -3879,7 +3954,7 @@ function demoHTML(interactive){
     <div class="dm-src sel fixed"><div class="row between"><b>☑ 門市儲能</b><span class="pill ok">已裝在門市</span></div><div class="small"><b class="num">${fmt1(R? R.cap : capNow())} 度</b>（${(S.ctl?.cap||BATT_SET)/BATT_SET} 套）・只供指定負載，由能源管理系統依等級切換</div></div>`;
   const res = "";   // v167：左邊結果框移除（右邊供需圖已顯示）
   const myt=flowStep()?.k==="plan";
-  return `<div class="panel stack demo" data-coach="demo"><div class="row between"><div><div class="eyebrow" style="color:var(--tech)">技術組電源方案・試算</div><b style="font-size:17px">用抽到的電量：降到哪一級、能撐到幾點？</b></div>
+  return `<div class="panel stack demo" data-coach="demo"><div class="row between"><div><div class="eyebrow" style="color:var(--tech)">技術組電源方案・試算</div><b style="font-size:17px">用抽到的電量：要開哪些設備、能撐到幾點？</b></div>
       ${interactive?`<div class="row">${typeof viewLive==="function"? "" : `<button class="${d.on?"primary":""}" data-act="demo" data-k="on">${d.on?"主螢幕投影中・按此關閉":"投影到主螢幕"}</button>`}${demoDone()?`<span class="pill ok">示範已完成</span>`:`<button class="primary" data-act="demodone"${myt?opDis("tech"):dis(true,"先說明外部電源、主持人抽完電量")}>示範完成</button>`}</div>`:""}</div>
     <div class="dm-grid"><div class="stack" style="gap:8px">${rows}${res}</div><div class="stack" style="gap:8px">${own}${srcRows}</div></div></div>`;
 }
@@ -3926,9 +4001,9 @@ function checkTurn(me){
 
 /* ---------- 各組裝置 ---------- */
 const TABS = {
-  soc:[["src","電源資源"],["dec","營運模式"],["need","外部需求"],["qa","問與答"]],
-  tech:[["demo","技術說明"],["src","電源方案"],["qa","問與答"]],
-  gov:[["auth","授權討論"],["qa","問與答"]],
+  soc:[["src","電源資源"],["dec","營運模式"],["need","外部需求"],["clash","交鋒題"],["qa","問與答"]],
+  tech:[["demo","技術說明"],["src","電源方案"],["need","外部需求"],["clash","交鋒題"],["qa","問與答"]],
+  gov:[["auth","授權討論"],["clash","交鋒題"],["qa","問與答"]],
   obs:[["flow","流程"]],
 };
 function viewPlay(){
@@ -3941,7 +4016,7 @@ function viewPlay(){
   const badge={}; td.forEach(x=>badge[x.tab]=(badge[x.tab]||0)+1);
   let body;
   if(S.ctl.seg<0) body=`<div class="panel">等待主持人開始</div>`;
-  else body = ({ power:powerTab, src: g==="tech"? (()=>`<div class="demowrap"><div data-live="demo"></div><div data-live="bal2"></div></div>`) : socSrcTab, need:x=>needOne()? (()=>{ const cq=decTab("soc", SOC_NEED_CARDS), nb=needOneTab(addBar("need")); return cq? `<div class="needcq2"><div>${nb}</div><div>${cq}</div></div>` : nb; })() : `<div class="stack">${addBar("need")}${needTab(x)}</div>`, dec:decTab, qa:qaTab, sec:secTab, auth:authTab, flow:flowTab, demo:x=>`<div class="stack">${techSrcTab(x)}</div>` })[S.tab](g);
+  else body = ({ power:powerTab, src: g==="tech"? (()=>`<div class="demowrap"><div data-live="demo"></div><div data-live="bal2"></div></div>`) : socSrcTab, need:x=> x==="tech"? techNeedTab() : needOne()? (()=>{ const cq=decTab("soc", SOC_NEED_CARDS), nb=needOneTab(addBar("need")); return cq? `<div class="needcq2"><div>${nb}</div><div>${cq}</div></div>` : nb; })() : `<div class="stack">${addBar("need")}${needTab(x)}</div>`, dec:decTab, clash:clashTab, qa:qaTab, sec:secTab, auth:authTab, flow:flowTab, demo:x=>`<div class="stack">${techSrcTab(x)}</div>` })[S.tab](g);
   return `<div class="wrap">${banners()}
     <div class="hud"><div class="ptitle"><div class="pt-s">第一階段推演：單一節點孤島運轉</div><div class="pt-h">高雄前金區最後一盞燈</div></div><span class="clock" data-live="clock">17:30</span><span class="pill" data-live="commpill"></span>
       ${S.watch? `<span class="pill warn">主持人僅能觀看</span>${GKEYS.map(k=>`<a class="pill ${k===g?"sel":""}" href="#watch?g=${k}" style="padding:4px 12px;text-decoration:none">${GROUPS[k].name}</a>`).join("")}<a class="pill" href="#console" style="padding:3px 10px;text-decoration:none">回主控台</a>` : GKEYS.filter(isOp).length>1 && !lockG() ? GKEYS.filter(isOp).map(k=>`<button class="pill ${k===g?"sel":""}" data-act="switchg" data-g="${k}" style="padding:4px 12px">${GROUPS[k].name}</button>`).join("") : `<span class="pill">${g==="obs"?"觀看":gtag(g)}${S.me?.name?"・"+esc(S.me.name):""}${S.me?.view?"（觀看）":""}</span>`}
@@ -4030,7 +4105,7 @@ function socSrcTab(){
     const badge= !p? `<span class="gc-badge wait">待技術說明</span>` : pp.ret? `<span class="gc-badge wait">↩ 已退回</span>` : `<span class="gc-badge done">外部電源</span>`;
     const act = "";
     return `<div class="gcard ${p&&!pp.ret?"done":"wait"} ${!plain&&pp.x?.st==="live"?"live":!plain&&pp.x?.st==="fail"?"fail":""}" data-coach="src-${def.id}" data-gk="${def.k||""}"><div class="gc-top"><span class="gc-name">${esc(gcTitle(def))}</span>${badge}</div>
-      <div class="gc-art ${def.k||""}${isCardSrc(def)?" blank":""}">${isCardSrc(def)? "" : gcArt(def.k)}<span class="kwh">${def.kwh!=null? fmt1(def.kwh) : "？"}<small>度</small></span></div>${gcStats(def)}
+      <div class="gc-art ${def.k||""}${isCardSrc(def)?" blank":""}">${isCardSrc(def)? icon(def.kind||"card",64,"#a9b3bd") : gcArt(def.k)}<span class="kwh">${def.kwh!=null? fmt1(def.kwh) : "？"}<small>度</small></span></div>${gcStats(def)}
       ${plain? "" : `<div class="gc-pipe">${srcStatusPill(pp)}</div>`}<div class="gc-body">${p? propBrief(p,def) : `<div class="pbrief"><span class="small muted">技術組說明後會出現技術判定、法規、規則。</span></div>`}${act}</div></div>`; });
   return `<div class="stack"><div class="gdeck soc4">${own.join("")}${ext.join("")}</div></div>`;
 }
@@ -4045,7 +4120,7 @@ function syncRank(){ if(!isOp("soc")) return; clearTimeout(rankSyncT); rankSyncT
 function eqDlgHTML(){ if(!S.eqDlg || !isOp("soc")) return "";
   const it=S.draft.eq || (S.draft.eq=JSON.parse(JSON.stringify(eqItems()))), kc=eqKC(it), shed=S.eqDlg.mode==="shed", base=kcOf(ST("soc"));
   const cats=EQ_CATS.map(k=>`<div class="eqcat"><div class="eqcat-h"><b>${["一","二","三","四","五"][k.c-1]}、${esc(k.name)}</b><span class="eqcat-r"><button class="small" data-act="eqall" data-c="${k.c}">${it.some(x=>x.c===k.c && x.on)? "取消全選" : "全選"}</button><span class="small">小計 <b data-eqsub="${k.c}">${+kc[k.c].toFixed(2)}</b> kW</span></span></div>
-    <div class="eqrows">${it.filter(x=>x.c===k.c).map(x=>`<label class="eqrow ${x.on?"on":""}"><input type="checkbox" data-act="eqtog" data-id="${x.id}" ${x.on?"checked":""}><span class="eqn">${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}</span><span class="eqf"><input type="number" min="0" step="0.01" data-input="eqkw" data-id="${x.id}" value="${x.kw}"><i>kW</i></span><span class="eqf"><span class="small muted">×</span><input type="number" min="0" step="1" data-input="eqqty" data-id="${x.id}" value="${x.qty}"></span><b class="eqtot" data-eqrow="${x.id}">${+((+x.kw||0)*(+x.qty||0)).toFixed(2)} kW</b></label>`).join("")}
+    <div class="eqrows">${it.filter(x=>x.c===k.c).map(x=>`<label class="eqrow ${x.on?"on":""}"><input type="checkbox" data-act="eqtog" data-id="${x.id}" ${x.on?"checked":""}><span class="eqn">${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}${isHV(x) && x.on && !hvJudge([x]).ok? `<small class="bad">⚠ 目前電源不支援 380V 三相，技術上不可行</small>` : ""}</span><span class="eqf"><input type="number" min="0" step="0.01" data-input="eqkw" data-id="${x.id}" value="${x.kw}"><i>kW</i></span><span class="eqf"><span class="small muted">×</span><input type="number" min="0" step="1" data-input="eqqty" data-id="${x.id}" value="${x.qty}"></span><b class="eqtot" data-eqrow="${x.id}">${+((+x.kw||0)*(+x.qty||0)).toFixed(2)} kW</b></label>`).join("")}
       <div class="eqadd"><input data-input="eqnew" data-c="${k.c}" placeholder="新增設備名稱"><input type="number" min="0" step="0.01" data-input="eqnewkw" data-c="${k.c}" placeholder="kW"><input type="number" min="1" step="1" data-input="eqnewqty" data-c="${k.c}" placeholder="數量" value="1"><button class="small" data-act="eqadd" data-c="${k.c}">＋ 新增</button></div></div></div>`).join("");
   const nd=needDecs(), nacc=shed? needAccepted() : [], non=id=>S.draft.eqNeed && id in S.draft.eqNeed? S.draft.eqNeed[id] : !nd[id]?.off;
   const cat6 = nacc.length? `<div class="eqcat eqcat6"><div class="eqcat-h"><b>六、外部需求</b><span class="eqcat-r"><span class="small">小計 <b>${+nacc.filter(n=>non(n.id)).reduce((a,n)=>a+n.qty*LOADS[n.kind].kw,0).toFixed(2)}</b> kW</span></span></div>
@@ -4071,6 +4146,33 @@ function eqRender(){ const b=$('.eqbox'), st=b? b.scrollTop : 0, ws=window.scrol
 function eqPreview(it){ const en=S.draft.eqNeed||{}, offs=Object.keys(en).filter(id=>!en[id]); return { kc:eqKC(it), tiersFrom:Math.floor(simNow()), tag:"照目前勾選的設備試算", ...(offs.length? { served:{ ...needServed(), ...Object.fromEntries(offs.map(id=>[id,0])) } } : {}) }; }
 function eqRefresh(){ const it=S.draft.eq; if(!it) return; const kc=eqKC(it); for(let c=1;c<=5;c++){ const e=$(`[data-eqsub="${c}"]`); if(e) e.textContent=+kc[c].toFixed(2); }
   it.forEach(x=>{ const e=$(`[data-eqrow="${x.id}"]`); if(e) e.textContent=(+((+x.kw||0)*(+x.qty||0)).toFixed(2))+" kW"; }); { const ad=$('[data-eqadj]'); if(ad){ const t=eqAdjTxt(eqItems(), it, needAccepted()); ad.innerHTML= t? "本次調整："+esc(t) : `<span class="muted">勾掉要關的設備或外部需求，這裡會列出調整項目</span>`; } } const a=$('[data-eqall]'); if(a) a.textContent=+eqTotal(it).toFixed(2); const bl=$('[data-eqbal]'); if(bl && D("batt")) bl.innerHTML=balHTML(true, eqPreview(it)); }
+function hvJudge(items){   // Karen 1210（9）：目前電源方案技術上是否可行
+  const R=D("batt")? run() : null, T=Math.floor(simNow()), hvOn=(items||eqItems()).filter(x=>x.on && isHV(x));
+  if(!hvOn.length) return { ok:true, txt:"目前電源方案技術上可行" };
+  const ok = R && R.hvAt!=null && R.hvAt<=T, names=hvOn.map(x=>x.name).join("、");
+  return ok? { ok:true, txt:`目前電源方案技術上可行（${names}由 380V 三相電源供電）` } : { ok:false, txt:`${names}需要 380V 三相（高壓）電源；目前沒有接上支援 380V 三相的外部電源，門市儲能也不支援，技術上不可行，開了也不會供電` };
+}
+const hvJudgeHTML = items => { const j=hvJudge(items); return `<div class="hvj ${j.ok?"ok":"bad"}">${j.ok?"✓":"⚠"} ${esc(j.txt)}</div>`; };
+function techNeedTab(){   // Karen 1210（19）：技術組判定每張需求的供電來源
+  if(!needOne()) return `<div class="panel muted">需求卡抽出後，技術組在這裡判定供電來源。</div>`;
+  const pd=needPending(), my=isOp("tech") && flowStep()?.k==="needsrc" && flowStep()?.id===pd?.id, srcs=allSources().filter(d=>{ const p=ST("tech").prop?.[d.id]; return p && p.verdict!=="不可行"; });
+  let cur="";
+  if(pd){ const L=LOADS[pd.kind], hv=HV_NEED(pd), sel=(S.draft.njSel||{})[pd.id]||"", j=needJudge(pd.id);
+    const opt=(v,lbl,sub,bad)=>`<button class="njopt ${sel===v?"sel":""} ${bad?"bad":""}" data-act="njsel" data-id="${pd.id}" data-v="${v}"${!my? dis(true,"還沒輪到技術組") : bad? dis(true,bad) : ""}><b>${esc(lbl)}</b><span class="small">${sub}</span>${bad? `<span class="small bad">✗ ${esc(bad)}</span>` : ""}</button>`;
+    const opts=[ opt("store","門市儲能",`${fmt1(capNow())} 度・已在門市`, hv? "門市儲能不支援 380V 三相" : ""),
+      ...srcs.map(d=>{ const p=ST("tech").prop[d.id], pp=pipe(d.id), v380=(p.volt||[]).includes("380V 三相"); return opt(d.id,d.name,`${d.kwh!=null? fmt1(d.kwh)+" 度" : "電量待抽"}・${pp.x?.st==="live"? hm(pp.x.at)+" 接上" : pp.x? hm(pp.x.at)+" 可用" : "準備中"}${(p.volt||[]).length? "・"+esc(p.volt.join("／")) : ""}`, hv && !v380? "沒有選 380V 三相" : ""); }),
+      `<button class="njopt rej ${sel==="reject"?"sel":""}" data-act="njsel" data-id="${pd.id}" data-v="reject"${my?"":dis(true,"還沒輪到技術組")}><b>技術不足，駁回</b><span class="small">駁回後不用輪到社會組</span></button>` ].join("");
+    cur = j? `<div class="panel stack"><div class="eyebrow">這張已判定</div><b>${esc(pd.title)}</b><div>${j.v==="reject"? `<span class="bad">技術不足，駁回</span>` : `供電來源：<b>${esc(njSrcName(j))}</b>`}${j.why? `・${esc(j.why)}` : ""}</div><div class="small muted">等社會組決定接不接受。</div></div>`
+      : `<div class="panel stack njpanel" data-coach="need-${pd.id}"><div class="eyebrow" style="color:var(--tech)">需求卡・技術組判定供電來源</div>
+        ${pd.lead? `<div class="nc-lead">${esc(pd.lead)}</div>` : ""}<b style="font-size:19px">${esc(pd.title)}</b>
+        <div class="small">${esc(pd.who)}：${esc(L.name)} ${pd.qty} ${esc(L.unit)}・${+(pd.qty*L.kw).toFixed(2)} kW${hv? `・<b class="warn">需要 380V 三相（高壓）</b>` : ""}${pd.urg!=null? `・${pd.urg} 分鐘內需要` : ""}</div>
+        <div class="njopts">${opts}</div>
+        <input data-input="njwhy" data-id="${pd.id}" value="${esc(S.draft["njwhy"+pd.id]||"")}" placeholder="${sel==="reject"? "駁回原因（必填）：例如沒有 380V 三相電源" : "說明（可不填）"}"${my?"":" readonly"}>
+        <div class="row"><button class="primary" data-act="njsend" data-id="${pd.id}"${!my? dis(true,"還沒輪到技術組") : !sel? dis(true,"先選供電來源或駁回") : ""}>送出判定</button></div></div>`; }
+  const done=needList().filter(n=>needJudge(n.id)), dc=needDecs();
+  const rows=done.map(n=>{ const j=needJudge(n.id), x=dc[n.id]; return `<tr><td class="num">${hm(j.at)}</td><td>${esc(n.title)}</td><td>${j.v==="reject"? `<span class="bad">技術不足，駁回</span>` : esc(njSrcName(j))}${j.why? `<div class="small muted">${esc(j.why)}</div>` : ""}</td><td>${j.v==="reject"? `<span class="dim">不用輪到社會組</span>` : !x? `<span class="warn">等社會組決定</span>` : x.v==="accept"? `<span class="ok">社會組接受</span>` : `<span class="dim">社會組不接受</span>`}</td></tr>`; }).join("");
+  return `<div class="stack">${cur || `<div class="panel muted">目前沒有待判定的需求卡。</div>`}${rows? `<div class="panel stack"><div class="eyebrow">技術組判定紀錄</div><div class="tablewrap"><table><thead><tr><th style="width:64px">時間</th><th>需求</th><th>判定</th><th>結果</th></tr></thead><tbody>${rows}</tbody></table></div></div>` : ""}</div>`;
+}
 function needExtHTML(){ const acc=needAccepted(), nd=needDecs(); if(!acc.length) return "";   // Karen 1210：外部需求（第六類）狀態顯示在營運模式
   return `<div class="eqext"><b>六、外部需求</b>${acc.map(n=>{ const L=LOADS[n.kind], off=nd[n.id]?.off; return `<span class="${off?"x":""}"><em>${esc(n.eq||L.name)} ${n.qty} ${esc(L.unit)}・${+(n.qty*L.kw).toFixed(2)} kW</em>${off? `（${hm(off.at)} 已關閉${off.why?"："+esc(off.why):""}）` : "（供電中）"}</span>`; }).join("")}</div>`; }
 function needFixHTML(n){ const op=isOp("soc"), sh=ST("soc").shed||[], t1=TIERS.find(t=>t.t===1)?.kw||2, used=sh.reduce((a,x)=>a+x.kw,0), left=Math.max(0,t1-used), rq=ST("soc").modeRedo, mo=ST("soc").modeOpen;
@@ -4086,13 +4188,13 @@ function needOneTab(ab=""){
   if(!needs.length) return `<div class="needwrap one"><div class="stack">${S.ctl.seg>=2? morebox : ab}<div class="panel muted">${S.ctl.seg>=2? "主持人正在抽需求卡。每抽一張，社會組要決定接不接受。" : "狀況卡 1-B（18:30）開始時，主持人會一張一張抽出需求卡。"}</div></div></div>`;
   const acc=needAccepted(), rank=id=>acc.findIndex(n=>n.id===id)+1;
   const card=n=>{ const L=LOADS[n.kind], kw=n.qty*L.kw, dv=dec[n.id]?.v, sv=Math.min(n.qty,R.served?.[n.id]||0), dl=n.urg!=null? catchUp(n).dl : null;
-    const off=dec[n.id]?.off, st = !dv? `<span class="pill warn">待決定</span>` : dv==="accept"? `<span class="pill ok">接受</span>` : `<span class="pill">不接受</span>`;
+    const off=dec[n.id]?.off, st = !dv? `<span class="pill warn">待決定</span>` : dv==="accept"? `<span class="pill ok">接受</span>` : dec[n.id]?.by==="tech"? `<span class="pill">技術組駁回</span>` : `<span class="pill">不接受</span>`;
     const res = dv==="accept" && off? "" : dv==="accept"? `<div class="nc-res ${sv>=n.qty?"ok":sv>0?"warn":"bad"}">${sv>=n.qty?"✓ 接得住":sv>0?`只接得住 ${sv}／${n.qty}`:`✗ 若供電給它，門市只撐到 ${tillIf({ ...(R.served||{}), [n.id]:n.qty })}（目標 23:30）`}</div>${sv<n.qty && R.unmet[0]?.id===n.id? needFixHTML(n) : ""}` : "";
     return `<div class="ncard ${dv?"nc-"+dv:"nc-pend"} ${n.id===pd?.id?"nc-now":""}" data-coach="need-${n.id}">
       <div class="row between"><span class="small muted">${esc(n.who)}</span>${st}</div>
-      <b class="nc-t">${esc(n.title)}</b><b class="nc-eq">${esc(n.eq||L.name)} ${n.qty} ${esc(L.unit)}</b>
+      ${n.lead && !dv? `<div class="nc-lead">${esc(n.lead)}</div>` : ""}<b class="nc-t">${esc(n.title)}</b><b class="nc-eq">${esc(n.eq||L.name)} ${n.qty} ${esc(L.unit)}</b>
       <div class="ndgrid"><span class="dim">設備</span><span>${esc(L.name)} ${n.qty} ${esc(L.unit)}</span><span class="dim">需求度數</span><span>${+kw.toFixed(2)} kW × ${hrs} 小時 = <b>${fmt1(kw*hrs)} 度</b></span><span class="dim">幾分鐘內需要</span><span>${n.urg==null?`<span class="muted">不急</span>`:`<b class="warn">${n.urg} 分鐘內需要</b>（${hm(dl??(n.at+n.urg))} 前要有電・${esc(n.urgWhy)}）`}</span></div>
-      ${res}${dv==="accept"? (()=>{ const ms=needSrcs(n); return `<div class="nc-src small">${ms.length? `🔌 接上技術組認可的電源：<b>${ms.map(d=>esc(d.name)).join("、")}</b>` : `🔌 技術組認可的電源都沒有選 380V 三相，先由門市儲能供電`}</div>`; })() : ""}${dec[n.id]?.why? `<div class="small muted">理由：${esc(dec[n.id].why)}</div>` : ""}
+      ${(()=>{ const j=needJudge(n.id); return j? `<div class="nc-judge small">🔧 技術組判定：${j.v==="reject"? `<b class="bad">技術不足，駁回</b>` : `由 <b>${esc(njSrcName(j))}</b> 供電`}${j.why? `・${esc(j.why)}` : ""}</div>` : n.id===pd?.id? `<div class="nc-judge small warn">⏳ 等技術組判定供電來源</div>` : ""; })()}${res}${dv==="accept" && !needJudge(n.id)? (()=>{ const ms=needSrcs(n); return `<div class="nc-src small">${ms.length? `🔌 接上技術組認可的電源：<b>${ms.map(d=>esc(d.name)).join("、")}</b>` : (HV_NEED(n)? `<span class="bad">⚠ 冷凍櫃需要 380V 三相（高壓）電源；技術組認可的電源都沒有選 380V 三相，門市儲能也不支援，技術上不可行，接受了也無法供電</span>` : `🔌 先由門市儲能供電`)}</div>`; })() : ""}${dec[n.id]?.why? `<div class="small muted">理由：${esc(dec[n.id].why)}</div>` : ""}
       ${n.id===pd?.id? `<div class="nc-act"><input data-input="ndwhy" data-id="${n.id}" value="${esc(S.draft["ndwhy"+n.id]||"")}" placeholder="理由（可不填）"${my?"":" readonly"}><div class="row ndsel"><button class="${(S.draft.ndSel||{})[n.id]==="accept"?"sel":""}" data-act="ndsel" data-id="${n.id}" data-v="accept"${my?"":dis(true,"還沒輪到社會組")}>接受</button><button class="${(S.draft.ndSel||{})[n.id]==="reject"?"sel":""}" data-act="ndsel" data-id="${n.id}" data-v="reject"${my?"":dis(true,"還沒輪到社會組")}>不接受</button></div><div class="row ndsend"><button class="primary" data-act="needdec" data-id="${n.id}" data-v="${(S.draft.ndSel||{})[n.id]||""}"${!my? dis(true,"還沒輪到社會組") : !(S.draft.ndSel||{})[n.id]? dis(true,"先選接受或不接受") : ""}>送出</button></div></div>` : ""}</div>`; };
   const order=[ ...(pd?[pd]:[]), ...needs.filter(n=>n.id!==pd?.id).slice().reverse() ];
   return `<div class="needwrap one"><div class="stack">${morebox}
@@ -4192,7 +4294,7 @@ function techLiveHTML(){
     + (st? "" : row("law","法規（電業法、消防等）",chips(LAW,d.law)+(propWhy(d,"law")&&whyQ("law",d.law)?`<div class="small">${esc(whyLbl("law",d.law))}：${esc(propWhy(d,"law"))}</div>`:"")) + row("rule","規則（總部、業者的規定）",chips(RULE,d.rule)+(propWhy(d,"rule")&&whyQ("rule",d.rule)?`<div class="small">${esc(whyLbl("rule",d.rule))}：${esc(propWhy(d,"rule"))}</div>`:"")) + row("who","需要誰同意",chips(AGREE,d.who,1))) + row("note","備註",`<div class="lvtext">${esc(d.note||"")||`<span class="dim">（無）</span>`}</div>`);
   return `<div class="intro lvpanel lvtech lvtech2"><div class="in-h">技術組技術說明</div>
     <div class="lvsubs">${list.map(x=>`<span class="lvsub ${x.id===def.id?"on":""} ${!pend(x)?"done":""}">${!pend(x)?"✓":`<span class="bdot">●</span>`} ${esc(gcTitle(x))}</span>`).join("")}</div>
-    <div class="lt-grid"><div class="gcard now lt-card"><div class="gc-top"><span class="gc-name">${esc(gcTitle(def))}</span><span class="gc-badge now"><span class="bdot">●</span> 說明中</span></div><div class="gc-art ${def.k||""}${isCardSrc(def)?" blank":""}">${isCardSrc(def)? "" : gcArt(def.k)}<span class="kwh">${def.kwh!=null? fmt1(def.kwh) : "？"}<small>度</small></span></div>${gcStats(def)}</div>
+    <div class="lt-grid"><div class="gcard now lt-card"><div class="gc-top"><span class="gc-name">${esc(gcTitle(def))}</span><span class="gc-badge now"><span class="bdot">●</span> 說明中</span></div><div class="gc-art ${def.k||""}${isCardSrc(def)?" blank":""}">${isCardSrc(def)? icon(def.kind||"card",64,"#a9b3bd") : gcArt(def.k)}<span class="kwh">${def.kwh!=null? fmt1(def.kwh) : "？"}<small>度</small></span></div>${gcStats(def)}</div>
     <div class="panel lt-form"><div class="pform lvform">${body}</div></div></div></div>`;
 }
 function qStepClass(def,d,k){ const order=["verdict","loads","volt","equip","limits","safe",...(def.store?[]:["law","rule","who"])];
@@ -4356,7 +4458,7 @@ function techSrcTab(){
     const isCur=editable && def.id===cur.id && focus, state= isCur? "now" : editable? "wait" : "done", badge= isCur? `<span class="gc-badge now"><span class="bdot">●</span> 說明中</span>` : editable? `<span class="gc-badge wait">${pp.ret?"↩ 被退回":"待說明"}</span>` : `<span class="gc-badge done">外部電源</span>`;
     const cls=`${state} ${!plain&&pp.x?.st==="live"?"live":!plain&&(pp.v?.v==="不可行"||pp.ret)?"fail":""}`;
     const inner=`<div class="gc-top"><span class="gc-name">${esc(gcTitle(def))}</span>${badge}</div>
-      <div class="gc-art ${def.k||""}${isCardSrc(def)?" blank":""}">${isCardSrc(def)? "" : gcArt(def.k)}<span class="kwh">${def.kwh!=null? fmt1(def.kwh) : "？"}<small>度</small></span></div>${gcStats(def)}
+      <div class="gc-art ${def.k||""}${isCardSrc(def)?" blank":""}">${isCardSrc(def)? icon(def.kind||"card",64,"#a9b3bd") : gcArt(def.k)}<span class="kwh">${def.kwh!=null? fmt1(def.kwh) : "？"}<small>度</small></span></div>${gcStats(def)}
       ${plain? "" : `<div class="gc-pipe">${srcStatusPill(pp)}${threadHTML(def.id)}</div>`}`;
     if(focus) return `<div class="gfocus" data-coach="src-${def.id}" data-gk="${def.k||""}"><div class="gcard ${cls} gf-left">${inner}</div><div class="panel gf-right"><div class="gc-body">${form}</div></div></div>`;
     return `<div class="gcard ${cls}" data-coach="src-${def.id}" data-gk="${def.k||""}">${inner}<div class="gc-body">${form}</div></div>`; }).join("")}</div></div>`;
@@ -4376,7 +4478,9 @@ function secTab(){
 /* 治理組 */
 function govTopics(){   // 依遊戲順序；到了該步驟才出現（ready）
   const R=run(), out=[], rk=ST("soc").rank;
-  allSources().forEach(d=>{ const pp=pipe(d.id); if(!pp.p) return; out.push({ k:d.name, when:"技術組提案後", q:`「${d.name}」接進門市：誰同意？（技術組列出需要${(pp.p.who||[]).join("、")||"—"}同意）有沒有書面授權？設備損壞或有人觸電，誰負責、誰賠償？${pp.p.verdict==="不可行"?"（技術組判定不可行：不用的理由是否也該留下紀錄？）":""}` }); });
+  const Q="店長同意使用這項資源：事後由誰承認授權？設備（含用電設備）損壞由誰負責？";   // Karen 1210（23）：依使用順序列出內外部資源
+  if(S.ctl?.seg>=1){ out.push({ k:"UPS", when:"17:30 起", q:`「UPS」（內部資源）：${Q}` }); out.push({ k:"門市儲能", when:"17:30 起", q:`「門市儲能」（內部資源）：${Q}` }); }
+  allSources().map(d=>({ d, pp:pipe(d.id) })).filter(x=>x.pp.p && !x.pp.ret && x.pp.p.verdict!=="不可行").sort((a,b)=>(a.pp.p.at-b.pp.p.at)||((a.pp.p.ts||0)-(b.pp.p.ts||0))).forEach(({d,pp})=>out.push({ k:d.name, when:`技術組 ${hm(pp.p.at)} 引進`, q:`「${d.name}」（外部資源・需要${(pp.p.who||[]).join("、")||"—"}同意）：${Q}` }));
   return out;
 }
 const TECH_TOPICS = [ { k:"衛星頻寬", q:"門市衛星的頻寬，能同時支援多少通報與民眾報平安？" }, { k:"夜間看守", q:"外部電源接上後，夜間需要幾人看守？需要電工在場嗎？" } ];
@@ -4391,18 +4495,27 @@ function govTopicsHTML(mode){   // mode: "edit"（治理組參與裝置）或檢
   const pend=t.map((x,i)=>[x,i]).filter(([x])=>!ans[x.k]?.text), newest=pend.length? pend.reduce((m,c)=> (S.gtSeen[c[0].k]>=S.gtSeen[m[0].k]? c : m))[0].k : null;
   return `<ol class="topics gtopics">${t.map(x=>{ const a=ans[x.k], open = edit && (S.gtEdit[x.k] || (!a?.text && x.k===newest));
     if(edit && !open) return `<li data-gtopic="${esc(x.k)}" data-coach="gt-${esc(x.k)}" class="gtline ${a?.text?"done":"pend"}">${a?.text?`<span class="ok small">✓ 已填</span>`:`<span class="pill small">待填</span>`}<b>${esc(x.k)}</b><span class="gtq small ${a?.text?"":"muted"}">${esc(a?.text || x.q)}</span><button class="small" data-act="gtedit" data-k="${esc(x.k)}">${a?.text?"修改":"展開 ▾"}</button></li>`;
-    const body = open? `<div class="gtbox"><textarea data-input="gtopic" data-k="${esc(x.k)}" rows="2" placeholder="把討論結果寫在這裡：有沒有授權？誰同意？出事誰負責？">${esc(S.draft["gt"+x.k] ?? a?.text ?? "")}</textarea><div class="row"><button class="primary small" data-act="gtsend" data-k="${esc(x.k)}">${a?.text?"送出修改":"送出"}</button>${a?.text?`<button class="small" data-act="gtcancel" data-k="${esc(x.k)}">取消</button>`: S.gtEdit[x.k] && x.k!==newest? `<button class="small" data-act="gtcancel" data-k="${esc(x.k)}">收起</button>`:""}</div></div>`
+    const body = open? `<div class="gtbox"><textarea data-input="gtopic" data-k="${esc(x.k)}" rows="2" placeholder="誰承認授權？設備（含用電設備）損壞誰負責？">${esc(S.draft["gt"+x.k] ?? a?.text ?? "")}</textarea><div class="row"><button class="primary small" data-act="gtsend" data-k="${esc(x.k)}">${a?.text?"送出修改":"送出"}</button>${a?.text?`<button class="small" data-act="gtcancel" data-k="${esc(x.k)}">取消</button>`: S.gtEdit[x.k] && x.k!==newest? `<button class="small" data-act="gtcancel" data-k="${esc(x.k)}">收起</button>`:""}</div></div>`
       : a?.text? `<div class="gtans"><span class="eyebrow ok">治理組討論成果・${hm(a.at)}</span><div style="white-space:pre-wrap">${esc(a.text)}</div>${edit?`<button class="small" data-act="gtedit" data-k="${esc(x.k)}">修改</button>`:""}</div>`
       : `<div class="small muted">${mode==="edit"?"此裝置只能觀看":"治理組尚未填寫"}</div>`;
     return `<li data-gtopic="${esc(x.k)}" data-coach="gt-${esc(x.k)}" class="${edit&&!a?.text?"gtnew":""}"><b>${esc(x.k)}</b>：${esc(x.q)}${body}</li>`; }).join("")}</ol>${mode==="edit"? `<div class="small muted">${t.length?"":"目前還沒有授權問題。"}問題會依遊戲進度出現。</div>`:""}`;
 }
 function authTab(){
   return `<div class="stack"><div class="panel stack"><div class="eyebrow">治理組・成果發表時討論</div>
-    <div class="small">這一階段不需要你們實際授權。請旁聽各組的決定，邊聽邊把討論結果填在每一題下方：這過程中有沒有授權？出事誰負責？送出後成果牆會直接展示，之後也可以修改。</div>
+    <div class="small"><b>題目：店長同意使用外部資源，事後由誰承認授權？設備（含用電設備）損壞由誰負責？</b><br>下面依使用順序列出本場用到的內部與外部資源，請逐項討論，把結論填在每一項下方。送出後成果牆會直接展示，之後也可以修改。</div>
     ${govTopicsHTML("edit")}</div></div>`;
 }
 function clashOthers(i, g){
   return GKEYS.filter(k=>k!==g).map(k=>{ const x=ST(k).clashAns?.[i]; return `<div class="small">${gtag(k)} ${x?.text? esc(x.text) : `<span class="dim">尚未回答</span>`}</div>`; }).join("");
+}
+const clashParse = q => { const [dir,...rest]=q.split("："), [a,b]=dir.split(/\s*→\s*/), gk=t=>GKEYS.find(k=>GROUPS[k].name===t); return { from:gk(a), to:gk(b), q:rest.join("：") }; };
+function clashTab(g){   // Karen 1210（22）：每組都能填每一題交鋒題，標示主答組
+  const op=isOp(g), ans=ST(g).clashAns||{};
+  return `<div class="panel stack"><div class="eyebrow">交鋒題・每一組都可以寫，主答組請一定要寫</div>${CLASHES.map((q,i)=>{ const c=clashParse(q), main=c.to===g, a=ans[i];
+    return `<div class="clq ${main?"main":""}"><div class="row between"><span><b>${i+1}.</b> <span style="color:${GROUPS[c.from]?.color}">${esc(GROUPS[c.from]?.name||"")}</span> → <span style="color:${GROUPS[c.to]?.color}">${esc(GROUPS[c.to]?.name||"")}</span></span>${main? `<span class="pill warn">你們是主答</span>` : `<span class="pill">可補充</span>`}</div>
+      <div class="clq-q">${esc(c.q)}</div>
+      <textarea data-input="clashans" data-i="${i}" rows="2" placeholder="${main? "主答：寫下你們的回答或「做不到，卡在哪裡」" : "補充：你們組的看法"}"${op?"":" readonly"}>${esc(S.draft["clash"+i] ?? a?.text ?? "")}</textarea>
+      <div class="row"><button class="${main?"primary":""} small" data-act="clashsave" data-i="${i}"${opDis(g)}>${a? "更新" : "送出"}</button>${a? `<span class="small ok">✓ 已送出 ${hm(a.at)}</span>` : ""}</div></div>`; }).join("")}</div>`;
 }
 function qaTab(g){
   const op=isOp(g), others=GKEYS.filter(k=>k!==g), dr=S.draft.ask||{}, to=others.includes(dr.to)||dr.to==="other"? dr.to : null;
@@ -4505,7 +4618,7 @@ function question(g,q){
   if(q.rankQ) return `<div class="q" data-coach="q-${q.id}"><b>${esc(q.text)}</b>${a.choice?`<div class="small ok">✓ 已選 ${esc(a.choice)}・${esc(q.opts.find(o=>o[0]===a.choice)?.[1]||"")}</div>`:""}<div class="row"><button data-act="tab" data-tab="need">到「外部需求」頁排序並送出</button></div></div>`;
   const lk=qLock(g,q), dd = lk? dis(true,lk) : opDis(g);
   return `<div class="q ${myTurn(g)&&!lk&&(q.flow||q.card)&&!a.sent?"turnq":""}" data-coach="q-${q.id}">${q.role? `<span class="qrole">${esc(q.role)}</span>` : ""}${q.quick && a.sent==null? `<span class="qcd ${quickLeft(q)<=0?"bad":""}" data-cd="${(S.ctl?.cards?.[q.id.slice(0,2)]?.ts||Date.now())+QUICK_MS}">${quickLeft(q)<=0? "時間到・已記為擱置" : "倒數 "+mmss(quickLeft(q))}</span>` : ""}<b>${esc(q.text)}</b>${q.id==="1D-1"? d1Box() : ""}
-    ${q.equipPick? `<div class="eqpick"><div class="eqsum"><b>${a.choice? esc(eqSummary()) : "還沒選設備"}</b>${a.choice? `<span class="small muted">${EQ_CATS.map(k=>`${k.short} ${+(kcOf(ST(g))[k.c]||0).toFixed(2)} kW`).join("・")}</span>${needExtHTML()}` : `<span class="small muted">按下方按鈕，勾選要開的設備（可改 kW、新增設備）</span>`}</div><button class="${a.choice?"":"primary"}" data-act="eqopen" data-m="mode"${dd}>${a.choice? "修改設備" : "選擇要開的設備"}</button></div>` : q.opts?`<div class="stack" style="gap:6px">${q.opts.map(([k,t])=>`<button class="opt ${a.choice===k?"sel":""}" data-act="choose" data-q="${q.id}" data-v="${k}"${dd}><b>${k}</b><span>${esc(t)}</span></button>`).join("")}</div>`:""}
+    ${q.equipPick? `<div class="eqpick"><div class="eqsum"><b>${a.choice? esc(eqSummary()) : esc(AUTO_TXT)}</b>${a.choice? `<span class="small muted">${EQ_CATS.map(k=>`${k.short} ${+(kcOf(ST(g))[k.c]||0).toFixed(2)} kW`).join("・")}</span>${needExtHTML()}${hvJudgeHTML()}` : `<span class="small muted">按下方按鈕，決定要再加開哪些設備（可改 kW、新增設備）</span>`}</div><button class="${a.choice?"":"primary"}" data-act="eqopen" data-m="mode"${dd}>${a.choice? "修改設備" : "選擇要加開的設備"}</button></div>` : q.opts?`<div class="stack" style="gap:6px">${q.opts.map(([k,t])=>`<button class="opt ${a.choice===k?"sel":""}" data-act="choose" data-q="${q.id}" data-v="${k}"${dd}><b>${k}</b><span>${esc(t)}</span></button>`).join("")}</div>`:""}
     <textarea id="ans-${q.id}" data-input="answer" data-q="${q.id}" placeholder="理由與依據（按 Enter 送出，Shift＋Enter 換行）"${isOp(g)&&!lk?"":" readonly"}>${esc(a.text||"")}</textarea>
     <div class="row"><button class="primary" data-act="sendans" data-q="${q.id}"${lk?dis(true,lk):(q.opts&&!a.choice)?dis(true,q.equipPick?"先選擇要開的設備":"先選一個"):opDis(g)}>${a.sent!=null?"更新回答":"送出回答"}</button>${a.sent!=null?`<span class="small ok">✓ 已送出 ${hm(a.sent)}</span>`:a.text||a.choice?`<span class="small warn">尚未送出</span>`:""}</div></div>`;
 }
@@ -4813,7 +4926,7 @@ function cardViewHTML(){   // 主持人查看供給池／需求池的每一張�
   const all=poolOf(t), d=drawnIds(t), row=(k,v)=>v===""||v==null? "" : `<div class="pr"><span class="dim">${k}</span><span>${v}</span></div>`;
   const body = c => {
     if(t==="sup"){ if(c.builtin){ const ty=SRC_TYPES[c.k]; return `<div class="ph"><span class="sidetag sup">供給</span><span class="small muted">預設卡</span></div><div class="gc-art pc-art ${c.k}">${gcArt(c.k)}</div><b class="pt">${esc(ty.name)}</b>${row("數量",`${c.n} ${esc(ty.unit)}`)}${row("提供度數",`<b>${fmt1(c.kwh)} 度</b>`)}${row("到位時間",`約 ${ty.lead} 分鐘`)}${row("設備",esc(ty.equip))}${row("需要誰同意",esc(ty.agree))}`; }
-      return `<div class="ph"><span class="sidetag sup">供給</span><span class="small muted">${esc(c.no||"")}・技術組新增</span></div><b class="pt">${icon(c.kind||"card",20)} ${esc(c.unit||"")}</b>${row("電源類型",esc(SRC_TYPES[c.kind]?.name||c.otherName||"其他"))}${row("提供度數",`<b>${fmt1(+c.pkwh||0)} 度</b>`)}${row("到位時間",`約 ${supLead(c)} 分鐘`)}${row("主要限制",esc((c.limits||[]).join("、")))}`; }
+      const ty=SRC_TYPES[c.kind]||{}; return `<div class="ph"><span class="sidetag sup">供給</span><span class="small muted">${esc(c.no||"")}・技術組新增</span></div><div class="gc-art pc-art blank">${icon(c.kind||"card",46,"#a9b3bd")}</div><b class="pt">${esc(c.unit||ty.name||"資源卡")}</b>${row("電源類型",esc(ty.name||c.otherName||"其他"))}${row("提供度數",`<b>${fmt1(+c.pkwh||0)} 度</b>`)}${row("到位時間",`約 ${supLead(c)} 分鐘`)}${row("設備",esc(c.equip||ty.equip||""))}${row("需要誰同意",esc(ty.agree||""))}${row("主要限制",esc((c.limits||[]).join("、")))}`; }
     if(c.builtin){ const L=LOADS[c.kind]; return `<div class="ph"><span class="sidetag dem">需求</span><span class="small muted">預設卡</span></div><b class="pt">${esc(c.title)}</b>${row("誰",esc(c.who))}${row("設備",`${esc(L.name)} ${c.qty} ${esc(L.unit)}`)}${row("需求度數",`<b>${fmt1(needKwh(c))} 度</b>`)}${row("幾分鐘內需要", c.urg==null? "不急" : `<b class="warn">${c.urg} 分鐘內需要</b>（${esc(c.urgWhy)}）`)}`; }
     const L=LOADS[c.pkind]||{}; return `<div class="ph"><span class="sidetag dem">需求</span><span class="small muted">${esc(c.no||"")}・社會組新增</span></div><b class="pt">${esc(c.need||"")}</b>${row("單位",esc(c.unit||""))}${row("設備",`${esc(cardKindName(c))} ${esc(c.pqty||"")} ${esc(L.unit||"台")}`)}${row("幾分鐘內需要",+c.purg>0? `${+c.purg} 分鐘內需要` : "")}${row("需求度數",`<b>${fmt1(needKwh(c))} 度</b>`)}${row("沒有會怎樣",esc(c.ifNot||""))}${row("目前靠什麼",esc(c.now||""))}`; };
   return `<div class="linksov" role="dialog" aria-label="${t==="sup"?"供給池":"需求池"}"><div class="linksbox"><div class="row between"><h2 style="font-size:20px">${t==="sup"?"供給池":"需求池"}・共 ${all.length} 張<span class="small muted">（已抽出 ${all.filter(c=>d.has(c.id)).length} 張）</span></h2><button data-act="cardview" data-t="">關閉</button></div>
@@ -4861,9 +4974,8 @@ function introHTML(){   // 開場：未經改造的門市／CERH 揭曉（只在
   if(k==="cerh"){ const cap=S.ctl.cap||BATT_SET, sets=Math.round(cap/BATT_SET), lbl = cap===sets*BATT_SET? `${sets} 套 × ${BATT_SET} 度${sets>1?` ＝ ${fmt1(cap)} 度`:""}` : `${fmt1(cap)} 度`;
     const batts = cap!==sets*BATT_SET? `<div class="cv-b">${icon("batt",46,"#3fd08f")}</div>` : sets<=4? Array.from({length:sets},()=>`<div class="cv-b">${icon("batt",46,"#3fd08f")}</div>`).join(`<span class="cv-op">＋</span>`) : `<div class="cv-b">${icon("batt",46,"#3fd08f")}</div><span class="cv-op">× ${sets}</span>`;
     return `<div class="intro cerh"><div class="rq">但是……前金區的這間便利商店「光點超商 前金店」<span class="vname">（虛擬店名）</span>，是一間經過</div><div class="rt">社區能源韌性樞紐（CERH）改造的門市</div><div class="re">COMMUNITY ENERGY RESILIENCE HUB</div>
-    <div class="cerhviz"><div class="cv-card"><div class="cv-h">門市儲能</div><div class="cv-batts">${batts}<span class="cv-op">＝</span><div class="cv-tot"><b>${fmt1(cap)}</b> 度</div></div><div class="cv-note">每套約 10 度、可撐 6–8 小時｜可離網、併網｜只供指定負載</div></div>
-      <div class="cv-card ems"><div class="cv-h">能源管理系統</div><div class="cv-ems">${icon("ems",50,"#56d0e4")}<div class="cv-tiers"><span class="t1">一級</span><span class="t2">二級</span><span class="t3">三級</span></div></div><div class="cv-note">監控各設備用電，依等級切換負載、延長供電</div></div>
-      <div class="cv-card sat"><div class="cv-h">門市衛星通訊設備</div><div class="cv-ems">${icon("sat",54,"#b9a2ff")}<div class="cv-tiers"><span class="tsat">斷訊自動開啟</span></div></div><div class="cv-note">電話、網路中斷時維持對外通訊（頻寬有限）</div></div></div></div>`; }
+    <i class="hudc a"></i><i class="hudc b"></i><i class="hudc c"></i><i class="hudc d"></i>
+    <div class="cx"><div class="cx-map"><div class="cx-live"></div><div class="cx-hd">CERH ・ LIVE MAP<b>● ONLINE</b></div><svg class="cx-svg" viewBox="0 0 760 430"><defs><filter id="cxg"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g fill="none" stroke-width="1.5" filter="url(#cxg)"><ellipse cx="390" cy="260" rx="330" ry="110" stroke="rgba(86,214,245,.35)" stroke-dasharray="3 7"/><ellipse cx="390" cy="260" rx="250" ry="80" stroke="rgba(86,214,245,.22)"/><path d="M235 135 L280 70 L354 70" stroke="#f3c531"/><path d="M127 71 L100 120 L20 120" stroke="#b9a2ff"/><path d="M300 235 L250 380 L130 380" stroke="#56d6f5"/><path d="M372 283 L400 405 L540 405" stroke="#3fd08f"/><path d="M523 244 L590 175 L600 175" stroke="#3fd08f"/><path class="cx-flow" d="M523 250 L372 283" stroke="#9fffd2" stroke-width="3" stroke-dasharray="10 6"/></g><g filter="url(#cxg)"><circle cx="235" cy="135" r="5" fill="#f3c531"/><circle cx="235" cy="135" r="14" fill="none" stroke="#f3c531" stroke-width="1.2" opacity=".7"/><circle cx="127" cy="71" r="5" fill="#b9a2ff"/><circle cx="127" cy="71" r="14" fill="none" stroke="#b9a2ff" stroke-width="1.2" opacity=".7"/><circle cx="300" cy="235" r="5" fill="#56d6f5"/><circle cx="300" cy="235" r="14" fill="none" stroke="#56d6f5" stroke-width="1.2" opacity=".7"/><circle cx="372" cy="283" r="5" fill="#3fd08f"/><circle cx="372" cy="283" r="14" fill="none" stroke="#3fd08f" stroke-width="1.2" opacity=".7"/><circle cx="523" cy="244" r="5" fill="#3fd08f"/><circle cx="523" cy="244" r="14" fill="none" stroke="#3fd08f" stroke-width="1.2" opacity=".7"/></g></svg><div class="tg" style="--c:#f3c531;left:358px;top:52px">屋頂太陽能板<small>SOLAR ・ 白天補電</small></div><div class="tg" style="--c:#b9a2ff;left:20px;top:128px">衛星通訊<small>SAT ・ 斷訊自動開啟</small></div><div class="tg" style="--c:#56d6f5;left:20px;top:356px">能源管理系統<small>EMS ・ 停電自動切換</small></div><div class="tg" style="--c:#3fd08f;left:544px;top:372px">配電盤<small>PANEL ・ 儲能 → 門市</small></div><div class="tg" style="--c:#3fd08f;left:600px;top:152px">儲能櫃<small>BATTERY ・ ${fmt1(cap)} kWh</small></div></div><div class="cx-r"><div class="cx-batt"><div class="ring"><svg viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="rgba(63,208,143,.15)" stroke-width="10"/><circle cx="75" cy="75" r="62" fill="none" stroke="#3fd08f" stroke-width="10" stroke-linecap="round" transform="rotate(-90 75 75)" style="filter:drop-shadow(0 0 8px #3fd08f)"/><circle cx="75" cy="75" r="72" fill="none" stroke="rgba(86,214,245,.35)" stroke-dasharray="2 5"/></svg><div class="v"><div><b>${fmt1(cap)}</b><small>度・滿電</small></div></div></div><div><div class="cx-k">STORE BATTERY</div><div class="cx-h">門市儲能</div><div class="cx-li"><i></i>${esc(lbl)}，可撐 6–8 小時<br><i></i>可離網、可併網<br><i></i>只供指定的門市設備</div></div></div><div class="cx-2"><div class="cx-m" style="--c:#56d6f5"><div class="cx-k">EMS</div><div class="cx-h">能源管理系統</div><div class="cx-li">即時監控各設備用電，停電時自動切換、延長供電</div><div class="st">運作中</div></div><div class="cx-m" style="--c:#b9a2ff"><div class="cx-k">SATELLITE</div><div class="cx-h">衛星通訊設備</div><div class="cx-li">電話、網路中斷時維持對外通訊（頻寬有限）</div><div class="st">斷訊自動開啟</div></div></div><div class="cx-flowbar"><span>太陽能<small>SOLAR</small></span><em>▸▸▸</em><span>儲能櫃<small>BATTERY</small></span><em>▸▸▸</em><span>配電盤<small>PANEL</small></span><em>▸▸▸</em><span>門市設備<small>STORE</small></span></div></div></div></div>`; }
   return "";
 }
 function r1CardHTML(){   // 門市電源：UPS、門市儲能
@@ -4990,7 +5102,8 @@ function wallClashBoxHTML(){
   const cur=S.ctl?.clash;
   return `<div class="wl-cbox-note muted">全體討論時主持人隨時點名，被點名的組直接回答，或說明「做不到，卡在哪裡」</div>${CLASHES.map((q,i)=>{ const [dir,...rest]=q.split("："), [a,b]=dir.split(/\s*→\s*/), live=cur===i;
     const tag=t=>{ const k=GKEYS.find(k=>GROUPS[k].name===t); return k? `<span style="color:${GROUPS[k].color};font-weight:900">${esc(t)}</span>` : esc(t||""); };
-    return `<div class="wl-crow${live?" live":""}"><b class="wl-no">${i+1}</b><span>${tag(a)} <span class="muted">→</span> ${tag(b)}</span><span class="wl-cq">${esc(rest.join("："))}</span><button class="small" data-act="clash" data-i="${live?-1:i}">${live?"收起":"顯示給全場"}</button></div>`; }).join("")}${(()=>{ const asks=allAsks(); return `<div class="wl-cbox-note muted" style="margin-top:10px">遊戲過程中的交叉提問（某組問某組）</div>`+(asks.length? asks.map(a=>{ const r=replyOf(a); return `<div class="wl-crow ask"><b class="wl-no">${hm(a.at)}</b><span>${gtag(a.by)} <span class="muted">→</span> ${toTag(a)}</span><span class="wl-cq wl-pre">${esc(a.q)}<div class="small ${r?.text?"ok":"dim"}">${r?.text? "答："+esc(r.text) : "尚未回答"}</div></span><span></span></div>`; }).join("") : `<div class="small muted">目前沒有交叉提問。</div>`); })()}`;
+    const c=clashParse(q), gs=[c.to, ...GKEYS.filter(k=>k!==c.to)], an=gs.map(k=>{ const x=(ST(k).clashAns||{})[i]; return x? `<div class="wl-cans"><span style="color:${GROUPS[k].color};font-weight:900">${esc(GROUPS[k].name)}${k===c.to?"（主答）":""}</span>${esc(x.text)}</div>` : ""; }).join("");
+    return `<div class="wl-crow${live?" live":""}"><b class="wl-no">${i+1}</b><span>${tag(a)} <span class="muted">→</span> ${tag(b)}</span><span class="wl-cq">${esc(rest.join("："))}</span><button class="small" data-act="clash" data-i="${live?-1:i}">${live?"收起":"顯示給全場"}</button></div>${an || `<div class="wl-cans muted">還沒有組別填寫</div>`}`; }).join("")}${(()=>{ const asks=allAsks(); return `<div class="wl-cbox-note muted" style="margin-top:10px">遊戲過程中的交叉提問（某組問某組）</div>`+(asks.length? asks.map(a=>{ const r=replyOf(a); return `<div class="wl-crow ask"><b class="wl-no">${hm(a.at)}</b><span>${gtag(a.by)} <span class="muted">→</span> ${toTag(a)}</span><span class="wl-cq wl-pre">${esc(a.q)}<div class="small ${r?.text?"ok":"dim"}">${r?.text? "答："+esc(r.text) : "尚未回答"}</div></span><span></span></div>`; }).join("") : `<div class="small muted">目前沒有交叉提問。</div>`); })()}`;
 }
 function wallPage(){ const wv=$('.wallview'); if(!wv || window.WALL_ALL) return;
   const secs=[...wv.querySelectorAll(':scope > .panel, :scope > [data-live="end"] > *, :scope > [data-live="results"] > .stack > *, :scope > [data-live="results"] > .panel')];
@@ -5023,7 +5136,7 @@ function viewWall(){
 }
 function needWall(){
   if(!S.needs.length) return `<p class="muted small">還沒有需求卡。</p>`;
-  return `<div class="needlist">${S.needs.slice().sort((a,b)=>(a.tier||9)-(b.tier||9)).map(n=>`<div class="card"><div class="row between"><span><span class="num muted">${esc(n.no)}</span> <span class="tierchip t${n.tier||3}">${["","一級","二級","三級"][n.tier]||"—"}</span> <b>${esc(n.need)}</b></span><span class="small ${GROUPS[n.g]?.cls||""}">${esc(n.unit)}</span></div></div>`).join("")}</div>`;
+  return `<div class="needlist">${S.needs.slice().sort((a,b)=>(a.tier||9)-(b.tier||9)).map(n=>`<div class="card"><div class="row between"><span><span class="num muted">${esc(n.no)}</span> <span class="tierchip t${n.tier||3}">${n.tier? "優先 "+n.tier : "—"}</span> <b>${esc(n.need)}</b></span><span class="small ${GROUPS[n.g]?.cls||""}">${esc(n.unit)}</span></div></div>`).join("")}</div>`;
 }
 function supplyList(){
   if(!S.supply.length) return `<p class="muted small">還沒有資源卡。</p>`;
@@ -5125,7 +5238,7 @@ function tick(){
     checkStories();
     checkCoach();
   }
-  if(S.view==="live"){ boCheck(); { const ih=liveOverlayHTML(), el=$('[data-live="lvintro"]'); upd('[data-live="lvintro"]', ih); if(el){ el.classList.toggle("on", !!ih); el.classList.toggle("host", !!ih && flowStep()?.who==="host"); { const f=$('.lv-pos-flow'), tb=$('.lv-titlebox'), rr=$('.lv-right'), lv1=$('.liveview'); if(f&&tb&&rr&&lv1){ const L=lv1.getBoundingClientRect(), a=tb.getBoundingClientRect().right-L.left+16, b=L.right-rr.getBoundingClientRect().left+16; f.style.left=a+"px"; f.style.right=b+"px"; f.style.transform="none"; f.style.maxWidth="none"; } } setTimeout(()=>{ const a=$('.lv-anbo'), c=$('.lv-intro.on.host .intro'), lv0=$('.liveview'); if(a&&c&&lv0){ const r=c.getBoundingClientRect(), L=lv0.getBoundingClientRect(), ah=a.getBoundingClientRect().height||120; a.style.left=(r.right-L.left-ah*0.95)+"px"; a.style.top=(r.bottom-L.top-ah*0.08)+"px"; } },60); } const w=$('.lv-intro .lvwrap'), lv=$('.liveview'); if(w && lv){ w.style.zoom=1; const z=Math.min(lv.clientWidth*0.92/Math.max(1,w.scrollWidth), lv.clientHeight*0.9/Math.max(1,w.scrollHeight)); w.style.zoom=z.toFixed(3); } }   // 大框以 1920×1080 為基準等比例縮放
+  if(S.view==="live"){ boCheck(); { const ih=liveOverlayHTML(), el=$('[data-live="lvintro"]'); upd('[data-live="lvintro"]', ih); { const cl=$('.cx-live:empty'), sv=$('.lv-stage .scene svg'); if(cl && sv) cl.appendChild(sv.cloneNode(true)); } if(el){ el.classList.toggle("on", !!ih); el.classList.toggle("host", !!ih && flowStep()?.who==="host"); { const f=$('.lv-pos-flow'), tb=$('.lv-titlebox'), rr=$('.lv-right'), lv1=$('.liveview'); if(f&&tb&&rr&&lv1){ const L=lv1.getBoundingClientRect(), a=tb.getBoundingClientRect().right-L.left+16, b=L.right-rr.getBoundingClientRect().left+16; f.style.left=a+"px"; f.style.right=b+"px"; f.style.transform="none"; f.style.maxWidth="none"; } } setTimeout(()=>{ const a=$('.lv-anbo'), c=$('.lv-intro.on.host .intro'), lv0=$('.liveview'); if(a&&c&&lv0){ const r=c.getBoundingClientRect(), L=lv0.getBoundingClientRect(), ah=a.getBoundingClientRect().height||120; a.style.left=(r.right-L.left-ah*0.95)+"px"; a.style.top=(r.bottom-L.top-ah*0.08)+"px"; } },60); } const w=$('.lv-intro .lvwrap'), lv=$('.liveview'); if(w && lv){ w.style.zoom=1; const z=Math.min(lv.clientWidth*0.92/Math.max(1,w.scrollWidth), lv.clientHeight*0.9/Math.max(1,w.scrollHeight)); w.style.zoom=z.toFixed(3); } }   // 大框以 1920×1080 為基準等比例縮放
     updScene(); upd('[data-live="lvflow"]', lvFlowHTML()); upd('[data-live="lvgoal"]', lvGoalHTML());
     upd('[data-live="lvdash"]', liveDashHTML()); upd('[data-live="lvlists"]', lvListsHTML()); upd('[data-live="lvbal"]', D("batt")? balHTML(true, previewOn()? demoPreview() : (rankPreview(false) || undefined)) : ""); { const box=$('[data-live="lvbal"]'), el=box?.firstElementChild; if(el){ el.style.zoom=1; const z=Math.min(1, box.clientHeight/el.scrollHeight, box.clientWidth/el.scrollWidth); el.style.zoom=z>0? z.toFixed(3) : 1; } } upd('[data-live="lvalert"]', liveAlertHTML()); upd('[data-live="lvtl"]', liveTimelineHTML()); { const b=$('.lv-bot'), l=$('.lv-left'), v=$('.liveview'); if(b&&l&&v){ const em=!($('[data-live="lvbal"]')?.innerHTML||"").trim(); l.style.display=em?"none":""; b.style.minHeight=""; const fs=parseFloat(getComputedStyle(v).fontSize)||16; l.style.removeProperty("bottom"); const rr=$('.lv-right'); if(rr){ l.style.setProperty("right", Math.max(0, v.getBoundingClientRect().right-rr.getBoundingClientRect().right)+"px", "important"); } } } }
   if(S.view==="console" || S.view==="wall"){ const ids=[...S.needs.filter(n=>n.g==="soc"||n.g==="gov").map(n=>n.id), ...S.supply.map(x=>x.id)]; if(S.cardSeen) ids.filter(i=>!S.cardSeen.has(i)).forEach(i=>{ const n=S.needs.find(x=>x.id===i), x=S.supply.find(y=>y.id===i); if(((n||x).createdAt||0) < PAGE_T0) return; cardToast(n? "need" : "sup", n? `社會組新增需求卡 ${esc(n.no)}` : `技術組新增資源卡 ${esc(x.no)}`, n? `${esc(n.unit||"")}：${esc(n.need||"")}・${esc(cardKindName(n))} ${esc(n.pqty||"")}` : `${esc(x.unit||"")}・${esc(SRC_TYPES[x.kind]?.name||x.otherName||"其他")}・${fmt1(+x.pkwh||0)} 度`); }); S.cardSeen=new Set(ids); }
@@ -5238,6 +5351,11 @@ document.addEventListener("click", async ev=>{
     case "undono": S.undoAsk=null; render(); break;
     case "needone": doNeedOne(); break;
     case "needend": { const why=needEndWhy(); if(why){ toast(why); break; } ctlUpdate({ needDraw:{ ...S.ctl.needDraw, end:nowM() } }); break; }
+    case "njsel": { S.draft.njSel={ ...(S.draft.njSel||{}), [d.id]: (S.draft.njSel||{})[d.id]===d.v? null : d.v }; render(); break; }
+    case "njsend": { const v=(S.draft.njSel||{})[d.id]; if(!v){ toast("先選供電來源或駁回"); break; } if(flowStep()?.k!=="needsrc" || flowStep()?.id!==d.id){ toast("還沒輪到技術組判定這張"); break; }
+      const why=($(`[data-input="njwhy"][data-id="${d.id}"]`)?.value||"").trim(); if(v==="reject" && !why){ toast("駁回要寫原因"); break; }
+      if(saveSt("tech",{ needJudge:{ ...(ST("tech").needJudge||{}), [d.id]:{ v: v==="reject"? "reject" : "ok", src: v==="reject"? null : v, why, at:T, ts:Date.now() } } })){ S.draft.njSel[d.id]=null; delete S.draft["njwhy"+d.id]; toast(v==="reject"? "已駁回，這張不用輪到社會組" : "已判定供電來源，換社會組決定"); } render(); break; }
+    case "clashsave": { const g=myG(), i=+d.i, t=($(`[data-input="clashans"][data-i="${i}"]`)?.value||"").trim(); if(!t){ toast("先寫內容"); break; } if(saveSt(g,{ clashAns:{ ...(ST(g).clashAns||{}), [i]:{ text:t, at:T, ts:Date.now() } } })){ delete S.draft["clash"+i]; toast("已送出，成果牆會顯示"); } render(); break; }
     case "ndsel": { S.draft.ndSel={ ...(S.draft.ndSel||{}), [d.id]: (S.draft.ndSel||{})[d.id]===d.v? null : d.v }; render(); break; }
     case "needdec": { if(!d.v){ toast("先選接受或不接受"); break; } if(flowStep()?.k!=="needdec" || flowStep()?.id!==d.id){ toast("還沒輪到社會組決定這張"); break; } if(S.draft.ndSel) S.draft.ndSel[d.id]=null; const why=$(`[data-input="ndwhy"][data-id="${d.id}"]`)?.value||""; if(saveSt("soc",{ needDec:{ ...needDecs(), [d.id]:{ v:d.v, why, at:T, ts:Date.now() } } })) toast(d.v==="accept"? "已接受，依接受順序供電" : "不接受這項需求"); render(); break; }
     case "listneeds": ctlUpdate({ needsListed:{ at:nowM(), ts:Date.now() } }); break;
@@ -5434,6 +5552,8 @@ document.addEventListener("input", ev=>{
   if(d.input==="pwhy"){ const k="p"+d.id; S.draft[k]=S.draft[k]||JSON.parse(JSON.stringify(ST("tech").prop?.[d.id]||{ safe:[], who:[techDef(d.id)?.agree].filter(Boolean) })); S.draft[k].why={ ...(S.draft[k].why||{}), [d.f]:el.value }; syncPropLive(d.id); }
   if(d.input==="eqkw"||d.input==="eqqty"){ const x=(S.draft.eq||[]).find(y=>y.id===d.id); if(x){ x[d.input==="eqkw"?"kw":"qty"]=Math.max(0,+el.value||0); eqRefresh(); } }
   if(d.input==="ndwhy"){ S.draft["ndwhy"+d.id]=el.value; }
+  if(d.input==="njwhy"){ S.draft["njwhy"+d.id]=el.value; }
+  if(d.input==="clashans"){ S.draft["clash"+d.i]=el.value; }
   if(d.input==="eqwhy"){ S.draft.eqWhy=el.value; }
   if(d.input==="pnote"){ const k="p"+d.id; S.draft[k]=S.draft[k]||JSON.parse(JSON.stringify(ST("tech").prop?.[d.id]||{ safe:[], who:[techDef(d.id)?.agree].filter(Boolean) })); S.draft[k].note=el.value; syncPropLive(d.id); }
   if(el.id==="j-name") S.draft.name=el.value;
@@ -5466,7 +5586,7 @@ async function exportData(f){
     allAsks().forEach(a=>{ const r=replyOf(a); L.push(["提問",GROUPS[a.by].name,"問"+(GROUPS[a.to]?.name||a.toName||"其他單位")+(a.src?"・"+srcName(a.src):""),a.q,r?.text?"已回答（"+hm(r.at)+"）":"未回答",r?.text?(GROUPS[a.to]?.name||a.toName||"其他單位")+"："+r.text:"",(a.tags||[]).join("、"),hm(a.at)]); });
     CLASHES.forEach((cq,i)=>GKEYS.forEach(g=>{ const x=ST(g).clashAns?.[i]; if(x?.text) L.push(["交鋒題",GROUPS[g].name,"交鋒題 "+(i+1),cq,"",x.text,"",hm(x.at)]); }));
     allSources().forEach(def=>retsOf(def.id,null).forEach(r=>L.push(["退回提問",GROUPS[r.by].name,def.name,`第${r.ver}版：${r.q}`,"","",(r.tags||[]).join("、"),hm(r.at)])));
-    (()=>{ if(!needOne()) return; const dc=needDecs(), R=run(); needList().forEach(n=>{ const x=dc[n.id]; if(!x) return; const i=needAccepted().findIndex(m=>m.id===n.id); L.push(["需求決定","社會組",`${x.v==="accept"?"接受":"不接受"}・${n.title}`,`${LOADS[n.kind].name} ${n.qty} ${LOADS[n.kind].unit}`,x.v==="accept"?`接住 ${Math.min(n.qty,R.served?.[n.id]||0)}／${n.qty}`:"",x.why||"","",hm(x.at)]); }); })();
+    (()=>{ if(!needOne()) return; const dc=needDecs(), R=run(); needList().forEach(n=>{ const x=dc[n.id]; if(!x) return; const i=needAccepted().findIndex(m=>m.id===n.id); L.push(["需求決定","社會組",`${x.by==="tech"?"技術組駁回":x.v==="accept"?"接受":"不接受"}・${n.title}`,`${LOADS[n.kind].name} ${n.qty} ${LOADS[n.kind].unit}`,x.v==="accept"?`接住 ${Math.min(n.qty,R.served?.[n.id]||0)}／${n.qty}`:"",x.why||"","",hm(x.at)]); }); })();
     (()=>{ const rk=ST("soc").rank; if(rk?.sent) rk.order.forEach((id,i)=>{ const n=needList().find(x=>x.id===id); if(n) L.push(["需求排序","社會組",`${i+1}. ${n.title}`,`${LOADS[n.kind].name} ${n.qty} ${LOADS[n.kind].unit}`,`接住 ${Math.min(n.qty,R.served?.[id]||0)}／${n.qty}`,"原則 "+rk.p+(rk.note?"："+rk.note:""),"",hm(rk.at)]); }); })();
     L.push(["結果","","門市",R.darkFrom0==null?"撐到 23:30":hm(R.darkFrom0)+" 電量耗盡",`供 ${fmt1(R.supTot)}／需 ${fmt1(R.demTot)}`,"","",hm(R.T)]);
     allSources().forEach(def=>{ const pp=pipe(def.id), p=pp.p; L.push(["技術準備清單","技術組",def.id+" "+def.name,p?`${p.method?p.method+"｜":""}${safeList(p).join("、")}｜${p.rule}｜同意：${(p.who||[]).join("、")}｜${p.note||""}`:"未提案",`判定：${pp.v?.v||"—"}｜${fmt1(def.kwh)} 度・${def.equip}｜責任：${pp.a?.liab||"—"}・${pp.a?.how||""}｜${(pp.steps.find(x=>x.k==="arrive").label)||""}`,"","",p?hm(p.at):""]); });
