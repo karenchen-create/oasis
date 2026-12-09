@@ -1808,6 +1808,7 @@ html.fsmode .topbar{margin-top:0 !important}
 .wl-crow.live{background:rgba(243,197,49,.10);border-radius:8px}
 .wl-h1{margin:6px 0 0}
 @media (max-width:900px){.wl-crow{grid-template-columns:auto 1fr auto}.wl-crow>span:nth-child(2){grid-column:2}.wl-crow .wl-cq{grid-column:1/-1}}
+.disc-it{padding:8px 10px;border-left:3px solid #3a4652;background:rgba(255,255,255,.03);border-radius:6px;display:grid;gap:4px}
 .wl-clash{border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;background:rgba(255,255,255,.02)}
 .wl-clash.live{border-color:rgba(243,197,49,.7);background:rgba(243,197,49,.06)}
 .wl-ch{display:grid;grid-template-columns:auto 200px 1fr auto auto;gap:14px;align-items:center;font-size:17px}
@@ -2229,11 +2230,7 @@ const EVENTS = [
   { t:270, text:"國際媒體：「臺灣南部大停電、政府束手無策」" },
   { t:330, text:"中央宣布柴油優先供應醫療、軍方與關鍵設施" },
 ];
-const CLASHES = [
-  "技術組 → 治理組：車主的電接進店裡須經誰同意？設備損壞或有人觸電，誰負責、誰賠償？",
-  "社會組 → 治理組：店長在總部失聯時自行開放插座與冰箱，市府事後是否承認？要留下哪些紀錄？",
-  "社會組 → 技術組：外部電源接上後，夜間需要幾人看守？需要電工在場嗎？",
-];
+const CLASHES = [];   // Karen 1210：交鋒題改為綜合討論，不再預設題目
 
 /* ============================================================
    狀態與工具
@@ -2722,8 +2719,8 @@ const allAsks = () => GKEYS.flatMap(g=>(ST(g).asks||[]).map(a=>({ ...a, by:g }))
 const replyOf = a => ST(a.to).replies?.[a.id] || null;
 const inbox = g => allAsks().filter(a=>a.to===g);
 const unanswered = g => inbox(g).filter(a=>!replyOf(a)?.text);
-const clashList = () => { const c=S.ctl||{}; return [...new Set([...(c.clashShown||[]), ...(c.clash!=null?[c.clash]:[])])].sort((a,b)=>a-b); };
-const clashOpen = g => { if((S.ctl?.seg??0)<3) return null; const i=S.ctl?.clash; return i!=null && !ST(g).clashAns?.[i]?.text ? i : null; };
+const clashList = () => []; const clashListOld = () => { const c=S.ctl||{}; return [...new Set([...(c.clashShown||[]), ...(c.clash!=null?[c.clash]:[])])].sort((a,b)=>a-b); };
+const clashOpen = g => null; const clashOpenOld = g => { if((S.ctl?.seg??0)<3) return null; const i=S.ctl?.clash; return i!=null && !ST(g).clashAns?.[i]?.text ? i : null; };
 const hostTodo = () => allSources().filter(s=>pipe(s.id).who==="host");
 
 /* ============================================================
@@ -3333,7 +3330,6 @@ function resultsHTML(){
   return `<div class="stack"><div class="panel stack"><div class="eyebrow">門市服務量表（表 8-3）</div>${serviceTable(true)}</div>
     <div class="panel stack"><div class="eyebrow">技術組電源方案與資源現況</div>${techPlanHTML()}</div>
     <div class="panel stack"><div class="eyebrow">${needOne()? "社會組需求決定（先接受的先供電）" : "社會組需求排序"}</div>${rankTable()}</div>
-    <div class="panel stack"><div class="eyebrow">交鋒題（成果討論）</div><ol class="topics">${CLASHES.map((q,i)=>`<li class="${S.ctl.clash===i?"warn":""}">${esc(q)} <button class="small" data-act="clash" data-i="${S.ctl.clash===i?-1:i}">${S.ctl.clash===i?"收起":"顯示給全場"}</button></li>`).join("")}</ol></div>
     <div class="panel stack"><div class="eyebrow">技術組討論</div>${techTopicsHTML()}</div>
     <div class="panel stack"><div class="eyebrow">治理組討論：這過程中有沒有授權？出事誰負責？</div>${govTopicsHTML()}</div>
     <div class="panel stack"><div class="eyebrow">治理組回答與交叉提問（對應上方電源燈號）</div>${govLightAnsHTML()}</div></div>`;
@@ -3981,7 +3977,6 @@ function hostSteps(){
   const cur=flowStep(), k=cur?.k;
   const B={ unmod:btn("下一步：揭曉 CERH",'data-act="introstep"'), outage:btn("發出狀況卡 1-A",'data-act="outage1a"'), c1C:btn("發出狀況卡 1-C（快卡）",'data-act="card" data-id="1C"'), c1D:btn("發出狀況卡 1-D",'data-act="card" data-id="1D"'), c1E:btn("發出狀況卡 1-E",'data-act="card" data-id="1E"'), cerh:btn("抽儲能電量",'data-act="segnext" data-to="1"'), read:btn("宣讀完畢",'data-act="readdone"'), batt:btn("抽籤",'data-act="draw" data-id="batt"'), start:btn("發出狀況卡 1-A",'data-act="segnext" data-to="1"'), combo:btn(`抽一張資源卡（${supDrawn().length}／${SUP_MIN}）`,'data-act="pooldraw" data-t="sup"'), supdraw:poolLeft("sup").map(c=>btn("指定："+esc(supShort(c)),`data-act="poolpick" data-id="${c.id}"`,false)).join(" "), ev:btn("一次抽完三種外部電源",'data-act="drawr1"'), swap:btn("抽籤",'data-act="draw" data-id="swap"'), mob:btn("抽籤",'data-act="draw" data-id="mob"'), to1b:btn(simNow()>=T1B?"發出狀況卡 1-B":"發出狀況卡 1-B（快轉到 18:30）",'data-act="segnext" data-to="2"'), needs:needOne()? (S.ctl.needDraw? btn("再抽一張需求卡",'data-act="needone"')+" "+(needEndWhy()? `<button data-act="needend"${dis(true,needEndWhy())}>需求抽完</button>` : btn("需求抽完",'data-act="needend"'))+needGapHTML() : btn("抽一張需求卡",'data-act="needone"')) : btn("抽需求組合卡",'data-act="needdraw"'), attack:btn("抽籤",'data-act="draw" data-id="attack"'), toend:btn(simNow()>=360?"進入成果牆":"進入成果牆（快轉到 23:30）",'data-act="segnext" data-to="3"'), wall:btn("前往成果牆",'data-act="gowall"') };
   if(cur){ if(cur.who==="host") add({ t:cur.t, say:SAY[k]||"", b:B[k]||"" }); else add({ t:`等${GROUPS[cur.who].name}・${cur.t}`, say:SAY[k]||"", b:"" }); }
-  if(c.seg>=3 && c.clash==null) add({ t:"可點交鋒題", say:CLASHES[0], b:btn("顯示交鋒題 1",'data-act="clash" data-i="0"',false) });
   return out;
 }
 function waitingFor(g){ const cur=flowStep(); return cur && cur.who!==g? [[cur.who,cur.t]] : []; }
@@ -4139,9 +4134,9 @@ function checkTurn(me){
 
 /* ---------- 各組裝置 ---------- */
 const TABS = {
-  soc:[["src","電源資源"],["dec","營運模式"],["need","外部需求"],["clash","交鋒題"],["qa","問與答"]],
-  tech:[["demo","技術說明"],["src","電源方案"],["need","外部需求"],["clash","交鋒題"],["qa","問與答"]],
-  gov:[["auth","授權討論"],["clash","交鋒題"],["qa","問與答"]],
+  soc:[["src","電源資源"],["dec","營運模式"],["need","外部需求"],["clash","綜合討論"],["qa","問與答"]],
+  tech:[["demo","技術說明"],["src","電源方案"],["need","外部需求"],["clash","綜合討論"],["qa","問與答"]],
+  gov:[["auth","授權討論"],["clash","綜合討論"],["qa","問與答"]],
   obs:[["flow","流程"]],
 };
 function tabBody(g, tab){ const f=(({ power:powerTab, src: g==="tech"? (()=>`<div class="demowrap"><div data-live="demo"></div><div data-live="bal2"></div></div>`) : socSrcTab, need:x=> x==="tech"? techNeedTab() : needOne()? (()=>{ const cq=decTab("soc", SOC_NEED_CARDS), nb=needOneTab(addBar("need")); return cq? `<div class="needcq2"><div>${nb}</div><div>${cq}</div></div>` : nb; })() : `<div class="stack">${addBar("need")}${needTab(x)}</div>`, dec:decTab, clash:clashTab, qa:qaTab, sec:secTab, auth:authTab, flow:flowTab, demo:x=>`<div class="stack">${techSrcTab(x)}</div>` }))[tab]; return f? f(g) : ""; }
@@ -4653,13 +4648,18 @@ function clashOthers(i, g){
   return GKEYS.filter(k=>k!==g).map(k=>{ const x=ST(k).clashAns?.[i]; return `<div class="small">${gtag(k)} ${x?.text? esc(x.text) : `<span class="dim">尚未回答</span>`}</div>`; }).join("");
 }
 const clashParse = q => { const [dir,...rest]=q.split("："), [a,b]=dir.split(/\s*→\s*/), gk=t=>GKEYS.find(k=>GROUPS[k].name===t); return { from:gk(a), to:gk(b), q:rest.join("：") }; };
-function clashTab(g){   // Karen 1210（22）：每組都能填每一題交鋒題，標示主答組
-  const op=isOp(g), ans=ST(g).clashAns||{};
-  return `<div class="panel stack"><div class="eyebrow">交鋒題・每一組都可以寫，主答組請一定要寫</div>${CLASHES.map((q,i)=>{ const c=clashParse(q), main=c.to===g, a=ans[i];
-    return `<div class="clq ${main?"main":""}" data-coach="clash-${i}"><div class="row between"><span><b>${i+1}.</b> <span style="color:${GROUPS[c.from]?.color}">${esc(GROUPS[c.from]?.name||"")}</span> → <span style="color:${GROUPS[c.to]?.color}">${esc(GROUPS[c.to]?.name||"")}</span></span>${main? `<span class="pill warn">你們是主答</span>` : `<span class="pill">可補充</span>`}</div>
-      <div class="clq-q">${esc(c.q)}</div>
-      <textarea data-input="clashans" data-i="${i}" rows="2" placeholder="${main? "主答：寫下你們的回答或「做不到，卡在哪裡」" : "補充：你們組的看法"}"${op?"":" readonly"}>${esc(S.draft["clash"+i] ?? a?.text ?? "")}</textarea>
-      <div class="row"><button class="${main?"primary":""} small" data-act="clashsave" data-i="${i}"${opDis(g)}>${a? "更新" : "送出"}</button>${a? `<span class="small ok">✓ 已送出 ${hm(a.at)}</span>` : ""}</div></div>`; }).join("")}</div>`;
+const discAll = () => GKEYS.flatMap(g=>(ST(g).disc||[]).map(x=>({ ...x, g }))).sort((a,b)=>a.ts-b.ts);
+function clashTab(g){   // Karen 1210：綜合討論，完全由各組自己寫，不預設題目
+  const op=isOp(g), mine=ST(g).disc||[], all=discAll();
+  const mineH=mine.map(x=>`<div class="disc-it mine"><div class="small">${gtag(g)} ${hm(x.at)}${x.ed?`・已修改 ${hm(x.ed)}`:""}</div>
+      <textarea data-input="discedit" data-id="${x.id}" rows="2"${op?"":" readonly"}>${esc(S.draft["disc"+x.id] ?? x.text)}</textarea>
+      <div class="row"><button class="small" data-act="discupd" data-id="${x.id}"${opDis(g)}>更新</button><button class="small" data-act="discdel" data-id="${x.id}"${opDis(g)}>刪除</button></div></div>`).join("");
+  const allH=all.length? all.map(x=>`<div class="disc-it"><div class="small">${gtag(x.g)} ${hm(x.at)}</div><div class="wl-pre">${esc(x.text)}</div></div>`).join("") : `<div class="small muted">還沒有組別寫綜合討論。</div>`;
+  return `<div class="panel stack" data-coach="disc"><div class="eyebrow">綜合討論・寫下你們組的看法、問題或結論</div><div class="small muted">可以寫很多則，會依時間顯示在成果牆「綜合討論」頁。</div>
+    <textarea data-input="discnew" rows="3" placeholder="你們組要提出的討論內容（Enter 送出，Shift＋Enter 換行）"${op?"":" readonly"}>${esc(S.draft.discNew||"")}</textarea>
+    <div class="row"><button class="primary" data-act="discadd"${opDis(g)}>送出</button></div>
+    ${mine.length? `<div class="eyebrow" style="margin-top:6px">我們組寫的（可修改）</div>${mineH}` : ""}</div>
+  <div class="panel stack"><div class="eyebrow">三組的綜合討論（依時間）</div>${allH}</div>`;
 }
 function qaTab(g){
   const op=isOp(g), others=GKEYS.filter(k=>k!==g), dr=S.draft.ask||{}, to=others.includes(dr.to)||dr.to==="other"? dr.to : null;
@@ -4696,7 +4696,7 @@ function askLogHTML(){
 }
 /* 主螢幕：交鋒題三組回答＋最新提問 */
 function qaWallHTML(){
-  const i=S.ctl?.clash, asks=allAsks().slice(-4).reverse();
+  const i=null, asks=allAsks().slice(-4).reverse();
   if(i==null && !asks.length) return "";
   const cl = i!=null? `<div><div class="eyebrow">交鋒題</div><b>${esc(CLASHES[i])}</b>${GKEYS.map(k=>{ const x=ST(k).clashAns?.[i]; return `<div class="ans">${gtag(k)} ${x?.text? esc(x.text) : `<span class="dim">尚未回答</span>`}</div>`; }).join("")}</div>` : "";
   const qs = asks.length? `<div><div class="eyebrow">最新提問</div>${asks.map(a=>{ const r=replyOf(a); return `<div class="qi"><div class="small">${gtag(a.by)} → ${toTag(a)}${a.src?`・${esc(srcName(a.src))}`:""}</div><b>${esc(a.q)}</b>${r?.text?`<div class="ans">↳ ${esc(r.text)}</div>`:`<div class="small dim">等待回答</div>`}</div>`; }).join("")}</div>` : "";
@@ -5250,8 +5250,6 @@ function drawer(){
     <section><div class="eyebrow">回溯修正（控制組）</div>${corrHTML()}</section>
     <section><div class="eyebrow">重抽</div>${DRAWS.filter(d=>D(d.id)).map(d=>`<div class="row between small"><span>${esc(d.name)}：<b>${esc(D(d.id).o.l)}</b></span><button data-act="undraw" data-id="${d.id}">清除</button></div>`).join("")||`<span class="muted small">尚未抽籤</span>`}</section>
     <section><div class="eyebrow">備用卡</div>${SCARDS.filter(s=>s.kind==="spare").map(s=>`<button style="text-align:left" data-act="inject" data-id="${s.id}"${dis(!started,"開始後才能發布")}>${(c.injects||[]).includes(s.id)?"✓ ":""}${esc(s.title)}　${esc(s.sub)} <span class="dim small">${esc(s.suggest)}</span></button>`).join("")}</section>
-    <section><div class="eyebrow">交鋒題</div>${CLASHES.map((q,i)=>`<button style="text-align:left;${c.clash===i?"border-color:var(--yellow)":""}" data-act="clash" data-i="${i}">${i+1}. ${esc(q)}</button>`).join("")}
-      <button data-act="clash" data-i="-1"${dis(c.clash==null,"沒有顯示中")}>收起交鋒題</button></section>
     <section><div class="eyebrow">每個方案最多可退回幾次</div><div class="row">${[1,2,3,99].map(n=>`<button class="${retLimit()===n?"sel":""}" data-act="retlimit" data-v="${n}">${n===99?"不限":n+" 次"}</button>`).join("")}</div></section>
     <section><div class="eyebrow">儲能容量</div><div class="row"><button class="${c.cap===13.5?"sel":""}" data-act="cap" data-v="13.5">13.5 度</button><button class="${c.cap===40?"sel":""}" data-act="cap" data-v="40">40 度</button></div></section>
     <section><div class="eyebrow">匯出</div><div class="row"><button data-act="export" data-f="csv">CSV</button><button data-act="export" data-f="json">JSON</button></div></section>
@@ -5262,19 +5260,15 @@ function drawer(){
 
 /* ---------- 成果牆 ---------- */
 /* Karen 1209：成果牆改成 5 個分類（總覽／技術組／社會組／治理組／交鋒題），不再自動拆頁；各組頁放自己的決定與提問；交鋒題頁顯示三組回答，未發布的也能在此發布 */
-const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","控制組修正紀錄","治理組回答與交叉提問"] }, { k:"交鋒題", g:null, c:"#ff8a5c", m:[], clash:true }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:[] } ];
+const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","控制組修正紀錄","治理組回答與交叉提問"] }, { k:"綜合討論", g:null, c:"#ff8a5c", m:[], clash:true }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:[] } ];
 function wallGrpHTML(g){
   const nm=GROUPS[g].name, recs=SCARDS.filter(cardReleased).flatMap(sc=>sc.qs.filter(q=>q.g===g && !(q.rankQ && needOne())).map(q=>({ sc, q, a:ST(q.g).answers?.[q.id] })));
-  const asks=allAsks().filter(a=>a.by===g || a.to===g);
   return `${g==="soc"? `<div class="panel stack"><div class="eyebrow">店長決策紀錄（逐筆）：資源進入、需求進入時，店長怎麼決定</div>${storeLogHTML()}</div>` : ""}<div class="panel stack" ${g==="soc"?"style=\"display:none\"":""}><div class="eyebrow">${nm}的決定與回答（狀況卡）</div>${recs.length? `<div class="tablewrap"><table><thead><tr><th style="width:90px">卡</th><th>題目</th><th style="width:70px">選擇</th><th>回答／依據</th></tr></thead><tbody>${recs.map(({sc,q,a})=>`<tr><td>${esc(sc.title.replace("狀況卡 ",""))}</td><td>${esc(q.text)}</td><td>${a?.choice? esc(a.choice) : `<span class="dim">—</span>`}</td><td class="wl-pre">${a?.text? esc(a.text) : `<span class="dim">未回答</span>`}</td></tr>`).join("")}</tbody></table></div>` : `<span class="muted small">還沒有題目。</span>`}</div>
-  <div class="panel stack"><div class="eyebrow">${nm}的提問紀錄（問別組／被問）</div>${asks.length? asks.map(a=>{ const r=replyOf(a); return `<div class="qi"><div class="small">${gtag(a.by)} → ${toTag(a)} ${hm(a.at)}</div><b class="wl-pre">問：${esc(a.q)}</b><div class="wl-pre ${r?.text?"":"dim"}">答：${r?.text? esc(r.text) : "尚未回答"}</div></div>`; }).join("") : `<span class="muted small">目前沒有交叉提問。</span>`}</div>`;
+  `;
 }
-function wallClashBoxHTML(){
-  const cur=S.ctl?.clash;
-  return `<div class="wl-cbox-note muted">全體討論時主持人隨時點名，被點名的組直接回答，或說明「做不到，卡在哪裡」</div>${CLASHES.map((q,i)=>{ const [dir,...rest]=q.split("："), [a,b]=dir.split(/\s*→\s*/), live=cur===i;
-    const tag=t=>{ const k=GKEYS.find(k=>GROUPS[k].name===t); return k? `<span style="color:${GROUPS[k].color};font-weight:900">${esc(t)}</span>` : esc(t||""); };
-    const c=clashParse(q), gs=[c.to, ...GKEYS.filter(k=>k!==c.to)], an=gs.map(k=>{ const x=(ST(k).clashAns||{})[i]; return x? `<div class="wl-cans"><span style="color:${GROUPS[k].color};font-weight:900">${esc(GROUPS[k].name)}${k===c.to?"（主答）":""}</span>${esc(x.text)}</div>` : ""; }).join("");
-    return `<div class="wl-crow${live?" live":""}"><b class="wl-no">${i+1}</b><span>${tag(a)} <span class="muted">→</span> ${tag(b)}</span><span class="wl-cq">${esc(rest.join("："))}</span><button class="small" data-act="clash" data-i="${live?-1:i}">${live?"收起":"顯示給全場"}</button></div>${an || `<div class="wl-cans muted">還沒有組別填寫</div>`}`; }).join("")}`;
+function wallClashBoxHTML(){   // Karen 1210：綜合討論（各組自己寫）
+  const all=discAll();
+  return `<div class="eyebrow">綜合討論（各組寫下的看法、問題與結論，依時間）</div>${all.length? all.map(x=>`<div class="wl-crow"><b class="wl-no">${hm(x.at)}</b><span>${gtag(x.g)}</span><span class="wl-cq wl-pre">${esc(x.text)}</span><span></span></div>`).join("") : `<div class="small muted">還沒有組別寫綜合討論。</div>`}`;
 }
 function wallPage(){ const wv=$('.wallview'); if(!wv || window.WALL_ALL) return;
   const secs=[...wv.querySelectorAll(':scope > .panel, :scope > [data-live="end"] > *, :scope > [data-live="results"] > .stack > *, :scope > [data-live="results"] > .panel')];
@@ -5528,6 +5522,11 @@ document.addEventListener("click", async ev=>{
     case "njsend": { const va=[].concat((S.draft.njSel||{})[d.id]||[]), v= va.includes("reject")? "reject" : va.length? va : null; if(!v){ toast("先選供電來源或駁回"); break; } if(flowStep()?.k!=="needsrc" || flowStep()?.id!==d.id){ toast("還沒輪到技術組判定這張"); break; }
       const why=($(`[data-input="njwhy"][data-id="${d.id}"]`)?.value||"").trim(); if(v==="reject" && !why){ toast("駁回要寫原因"); break; }
       if(saveSt("tech",{ needJudge:{ ...(ST("tech").needJudge||{}), [d.id]:{ v: v==="reject"? "reject" : "ok", src: v==="reject"? null : v, why, at:T, ts:Date.now() } } })){ S.draft.njSel[d.id]=null; delete S.draft["njwhy"+d.id]; toast(v==="reject"? "已駁回，這張不用輪到社會組" : "已判定供電來源，換社會組決定"); } render(); break; }
+    case "discadd": { const g=myG(), el=$('[data-input="discnew"]'), t=((el?.value??S.draft.discNew)||"").trim(); if(!isOp(g)) break; if(!t){ toast("先寫內容"); el?.focus(); break; }
+      const now=Date.now(); if(saveSt(g,{ disc:[ ...(ST(g).disc||[]), { id:"d"+now.toString(36), text:t, at:T, ts:now } ] })){ S.draft.discNew=""; if(el) el.value=""; toast("已送出，成果牆會顯示"); } render(); break; }
+    case "discupd": { const g=myG(), t=($(`[data-input="discedit"][data-id="${d.id}"]`)?.value||"").trim(); if(!isOp(g)) break; if(!t){ toast("內容不能空白，要刪除請按刪除"); break; }
+      if(saveSt(g,{ disc:(ST(g).disc||[]).map(x=>x.id===d.id? { ...x, text:t, ed:T } : x) })){ delete S.draft["disc"+d.id]; toast("已更新"); } render(); break; }
+    case "discdel": { const g=myG(); if(!isOp(g)) break; if(!confirm("刪除這則綜合討論？")) break; if(saveSt(g,{ disc:(ST(g).disc||[]).filter(x=>x.id!==d.id) })){ delete S.draft["disc"+d.id]; toast("已刪除"); } render(); break; }
     case "clashsave": { const g=myG(), i=+d.i, t=($(`[data-input="clashans"][data-i="${i}"]`)?.value||"").trim(); if(!t){ toast("先寫內容"); break; } if(saveSt(g,{ clashAns:{ ...(ST(g).clashAns||{}), [i]:{ text:t, at:T, ts:Date.now() } } })){ delete S.draft["clash"+i]; toast("已送出，成果牆會顯示"); } render(); break; }
     case "ndsel": { S.draft.ndSel={ ...(S.draft.ndSel||{}), [d.id]: (S.draft.ndSel||{})[d.id]===d.v? null : d.v }; render(); break; }
     case "needdec": { if(!d.v){ toast("先選接受或不接受"); break; } if(flowStep()?.k!=="needdec" || flowStep()?.id!==d.id){ toast("還沒輪到社會組決定這張"); break; } if(S.draft.ndSel) S.draft.ndSel[d.id]=null; const why=$(`[data-input="ndwhy"][data-id="${d.id}"]`)?.value||""; if(saveSt("soc",{ needDec:{ ...needDecs(), [d.id]:{ v:d.v, why, at:T, ts:Date.now() } } })) toast(d.v==="accept"? "已接受，依接受順序供電" : "不接受這項需求"); render(); break; }
@@ -5705,8 +5704,8 @@ document.addEventListener("submit", async ev=>{
   document.activeElement?.blur(); S.pending=false; f.reset(); render();
 });
 document.addEventListener("keydown", ev=>{
-  const el=ev.target, di=el?.dataset?.input; if(!["answer","ask","reply","clash"].includes(di) || ev.key!=="Enter" || ev.shiftKey || ev.isComposing || ev.keyCode===229) return;
-  ev.preventDefault(); const sel = di==="answer"? `[data-act="sendans"][data-q="${el.dataset.q}"]` : di==="ask"? `[data-act="ask"]` : di==="reply"? `[data-act="reply"][data-id="${el.dataset.id}"]` : `[data-act="clashans"][data-i="${el.dataset.i}"]`;
+  const el=ev.target, di=el?.dataset?.input; if(!["answer","ask","reply","clash","discnew"].includes(di) || ev.key!=="Enter" || ev.shiftKey || ev.isComposing || ev.keyCode===229) return;
+  ev.preventDefault(); const sel = di==="discnew"? `[data-act="discadd"]` : di==="answer"? `[data-act="sendans"][data-q="${el.dataset.q}"]` : di==="ask"? `[data-act="ask"]` : di==="reply"? `[data-act="reply"][data-id="${el.dataset.id}"]` : `[data-act="clashans"][data-i="${el.dataset.i}"]`;
   const btn=$(sel); if(btn){ el.blur(); setTimeout(()=>btn.click(),0); }
 });
 document.addEventListener("input", ev=>{
@@ -5728,6 +5727,8 @@ document.addEventListener("input", ev=>{
   if(d.input==="ndwhy"){ S.draft["ndwhy"+d.id]=el.value; }
   if(d.input==="njwhy"){ S.draft["njwhy"+d.id]=el.value; }
   if(d.input==="clashans"){ S.draft["clash"+d.i]=el.value; }
+  if(d.input==="discnew"){ S.draft.discNew=el.value; }
+  if(d.input==="discedit"){ S.draft["disc"+d.id]=el.value; }
   if(d.input==="eqwhy"){ S.draft.eqWhy=el.value; }
   if(d.input==="pnote"){ const k="p"+d.id; S.draft[k]=S.draft[k]||JSON.parse(JSON.stringify(ST("tech").prop?.[d.id]||{ safe:[], who:[techDef(d.id)?.agree].filter(Boolean) })); S.draft[k].note=el.value; syncPropLive(d.id); }
   if(el.id==="j-name") S.draft.name=el.value;
@@ -5758,7 +5759,7 @@ async function exportData(f){
     Object.entries(S.ctl?.rel||{}).forEach(([k,v])=>{ const h=HOLDS.find(z=>z.id===k); if(h) L.push(["關卡","",h.name,v==="force"?"主持人強制解鎖":"各組完成","","","",hm(h.at)]); });
     (S.ctl?.notices||[]).forEach(n=>L.push(["控制組修正","",n.text,"","","","",hm(n.at)]));
     allAsks().forEach(a=>{ const r=replyOf(a); L.push(["提問",GROUPS[a.by].name,"問"+(GROUPS[a.to]?.name||a.toName||"其他單位")+(a.src?"・"+srcName(a.src):""),a.q,r?.text?"已回答（"+hm(r.at)+"）":"未回答",r?.text?(GROUPS[a.to]?.name||a.toName||"其他單位")+"："+r.text:"",(a.tags||[]).join("、"),hm(a.at)]); });
-    CLASHES.forEach((cq,i)=>GKEYS.forEach(g=>{ const x=ST(g).clashAns?.[i]; if(x?.text) L.push(["交鋒題",GROUPS[g].name,"交鋒題 "+(i+1),cq,"",x.text,"",hm(x.at)]); }));
+    discAll().forEach(x=>L.push(["綜合討論",GROUPS[x.g].name,"綜合討論","","",x.text,"",hm(x.at)]));
     allSources().forEach(def=>retsOf(def.id,null).forEach(r=>L.push(["退回提問",GROUPS[r.by].name,def.name,`第${r.ver}版：${r.q}`,"","",(r.tags||[]).join("、"),hm(r.at)])));
     (()=>{ if(!needOne()) return; const dc=needDecs(), R=run(); needList().forEach(n=>{ const x=dc[n.id]; if(!x) return; const i=needAccepted().findIndex(m=>m.id===n.id); L.push(["需求決定","社會組",`${x.by==="tech"?"技術組駁回":x.v==="accept"?"接受":"不接受"}・${n.title}`,`${LOADS[n.kind].name} ${n.qty} ${LOADS[n.kind].unit}`,x.v==="accept"?`接住 ${Math.min(n.qty,R.served?.[n.id]||0)}／${n.qty}`:"",x.why||"","",hm(x.at)]); }); })();
     (()=>{ const rk=ST("soc").rank; if(rk?.sent) rk.order.forEach((id,i)=>{ const n=needList().find(x=>x.id===id); if(n) L.push(["需求排序","社會組",`${i+1}. ${n.title}`,`${LOADS[n.kind].name} ${n.qty} ${LOADS[n.kind].unit}`,`接住 ${Math.min(n.qty,R.served?.[id]||0)}／${n.qty}`,"原則 "+rk.p+(rk.note?"："+rk.note:""),"",hm(rk.at)]); }); })();
