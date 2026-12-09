@@ -1882,7 +1882,9 @@ body.bo-cine .lv-top,body.bo-cine .lv-right,body.bo-cine .lv-left,body.bo-cine .
 .njopts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .njopt{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px}
 .njopt.bad{opacity:.6}
-.njopt.sel{outline:2px solid var(--tech,#56d0e4);background:rgba(86,208,228,.15)}
+.njopt.sel{outline:2px solid var(--tech,#56d0e4);background:rgba(86,208,228,.15);color:#fff}
+.njopt.sel .small{color:#bfe9f2}
+.njchk{font-style:normal;margin-right:6px;opacity:.85}
 .njopt.rej{border-color:#7a3b3b}.njopt.rej.sel{outline-color:#ff7a6a;background:rgba(255,122,106,.12)}
 .nc-judge{margin:2px 0}
 .clq{border:1px solid var(--line,#2a3440);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
@@ -1933,6 +1935,30 @@ body.bo-cine .lv-top,body.bo-cine .lv-right,body.bo-cine .lv-left,body.bo-cine .
 .cx-flowbar{margin-right:120px;border:1px solid rgba(86,214,245,.3);border-radius:6px;padding:10px 14px;background:rgba(4,14,24,.6);display:grid;grid-template-columns:repeat(7,auto);align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:#dff3ff}
 .cx-flowbar span{display:grid;justify-items:center;gap:2px}.cx-flowbar small{font:600 10px Consolas,monospace;color:#7fb8cc;letter-spacing:.12em}
 .cx-flowbar em{font-style:normal;color:#3fd08f;letter-spacing:-2px}
+/* ===== Karen 1210：決策畫面同步投影 ===== */
+.lv-intro.mir{background:transparent!important;display:block!important;padding:0!important;pointer-events:none}
+.lv-intro.mir .lvwrap{position:absolute;inset:0;width:auto!important;max-width:none!important;margin:0!important;pointer-events:none}
+.lv-intro.mir .lvmir{position:absolute;left:1.4%;top:12.6%;bottom:22.5%;width:72%;max-width:none!important;margin:0;display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:rgba(9,14,21,.96)!important;border:2px solid var(--gc)!important;border-radius:16px;text-align:left;pointer-events:auto;font-size:1em!important}
+.lv-intro.mir .lvmir.wide{width:97.2%}
+.lv-intro.mir .lvwrap > :not(.lvmir){pointer-events:auto}
+.lvmir-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lvmir-tag{background:var(--gc);color:#111;font-weight:900;padding:5px 14px;border-radius:999px;font-size:15px}
+.lvmir-sync{color:var(--gc);font-weight:800;font-size:13px;letter-spacing:.1em;animation:lvmirp 1.6s ease-in-out infinite}
+@keyframes lvmirp{50%{opacity:.35}}
+.lvmir-b{flex:1;min-height:0;overflow:hidden;position:relative}
+.lvmir-in{transform-origin:top left}
+.lvmir-in button,.lvmir-in input,.lvmir-in textarea,.lvmir-in label,.lvmir-in select{pointer-events:none!important}
+.lvmir-in .primary,.lvmir-in [data-act="eqclose"],.lvmir-in .eqadd,.lvmir-in [data-act="eqall"],.lvmir-in [data-act="eqok"],.lvmir-in .addbar,.lvmir-in .bang{display:none!important}
+.lvmir-in .linksov,.lvmir-in .pickdlg{position:static!important;inset:auto!important;background:none!important;padding:0!important;display:block!important;z-index:auto!important;backdrop-filter:none!important}
+.lvmir.wide .lvmir-in,.lvmir.wide .lvmir-in .linksov,.lvmir.wide .lvmir-in .pickdlg{height:100%}
+.lvmir.wide .lvmir-in .linksbox,.lvmir.wide .lvmir-in .pickbox{height:100%!important;max-height:100%!important;width:100%!important;max-width:none!important;margin:0!important;overflow:hidden!important;box-shadow:none!important}
+.lvmir-in [aria-disabled="true"]{opacity:1}
+.lvmir-in .njopt.bad{opacity:.55}
+.lvmir-in .njopt.sel,.lvmir-in .sel{outline:3px solid var(--gc)}
+.lv-intro.mir .lvwrap > .lvskip{position:absolute!important;right:auto!important;bottom:auto!important;top:calc(12.6% + 8px)!important;left:calc(73.4% - 100px)!important;z-index:2;pointer-events:auto;padding:4px 10px!important;font-size:13px!important}
+.lv-intro.mir .lvwrap:has(.lvmir.wide) > .lvskip{left:calc(98.6% - 100px)!important}
+.lvmir-h{padding-right:96px}
+.lvmir-in .morebox .primary{display:inline-flex!important}
 /* ===== Karen 1210 ===== */
 .story,.story.draw{width:min(860px,calc(100vw - 32px)) !important;max-width:860px !important;padding:24px 30px !important}
 .story.wide{width:min(960px,calc(100vw - 32px)) !important;max-width:960px !important}
@@ -2598,7 +2624,7 @@ const needOne = () => !!S.ctl && !S.ctl.needsListed && (!S.ctl.needDraw || !!S.c
 const nidOf = id => NEEDS.some(n=>n.id===id)? id : "c-"+id;
 const needJudge = id => (ST("tech").needJudge||{})[id] || null;   // Karen 1210（19）：技術組先判定供電來源或駁回
 const needDecs = () => { const d={ ...(ST("soc").needDec||{}) }; Object.entries(ST("tech").needJudge||{}).forEach(([id,j])=>{ if(j?.v==="reject" && !d[id]) d[id]={ v:"reject", by:"tech", why:j.why, at:j.at, ts:j.ts }; }); return d; };
-const njSrcName = j => !j? "" : j.src==="store"? "門市儲能" : (allSources().find(x=>x.id===j.src)?.name||"外部電源");
+const njSrcName = j => !j? "" : [].concat(j.src||[]).map(id=> id==="store"? "門市儲能" : (allSources().find(x=>x.id===id)?.name||"外部電源")).join("、");   // Karen 1210：可複選
 const needAccepted = () => { const d=needDecs(); return needList().filter(n=>d[n.id]?.v==="accept").sort((a,b)=>(d[a.id].ts||0)-(d[b.id].ts||0)); };
 const needPending = () => needList().find(n=>!needDecs()[n.id]) || null;
 const needOrderIds = () => needOne()? [ ...needAccepted().map(n=>n.id), ...needList().filter(n=>needDecs()[n.id]?.v==="reject").map(n=>n.id) ] : (ST("soc").rank?.order||[]);
@@ -2703,7 +2729,7 @@ function watchRun(rid){
   S.tab=null;
   if(!rid){ scheduleRender(); return; }
   sub(dbAPI.doc("runs/"+rid), s=>{ S.ctl=s.exists? s.data():null; scheduleRender(); });
-  sub(dbAPI.collection(P("state")), q=>{ const o={soc:{},tech:{},gov:{}}; q.docs.forEach(d=>o[d.id]=d.data()); GKEYS.forEach(g=>{ if(!(isOp(g) && S.localAt?.[g] && Date.now()-S.localAt[g]<1500)) S.st[g]=o[g]; }); scheduleRender(); });
+  sub(dbAPI.collection(P("state")), q=>{ const o={soc:{},tech:{},gov:{}}, mir={}; q.docs.forEach(d=>{ if(d.id.startsWith("mir_")) mir[d.id.slice(4)]=d.data(); else o[d.id]=d.data(); }); S.mir=mir; { const sig=JSON.stringify(o); if(sig===S.stSig){ if(S.view==="live") scheduleRender(); return; } S.stSig=sig; } GKEYS.forEach(g=>{ if(!(isOp(g) && S.localAt?.[g] && Date.now()-S.localAt[g]<1500)) S.st[g]=o[g]; }); scheduleRender(); });
   sub(dbAPI.collection(P("ops")), q=>{ const o={}; q.docs.forEach(d=>o[d.id]=d.data()); S.ops=o; scheduleRender(); });
   sub(dbAPI.collection(P("needs")).orderBy("createdAt"), q=>{ S.needs=q.docs.map(d=>({id:d.id,...d.data()})); scheduleRender(); });
   sub(dbAPI.collection(P("supply")).orderBy("createdAt"), q=>{ S.supply=q.docs.map(d=>({id:d.id,...d.data()})); scheduleRender(); });
@@ -2947,7 +2973,9 @@ function render(){
   else if(S.view==="play") html=viewPlay();
   else if(S.view==="checkin") html=viewCheckin();
   else html=viewLanding();
+  const _bx=$(".linksbox.eqbox, .pickdlg .pickbox"), _bst=_bx? _bx.scrollTop : 0;
   $("#app").innerHTML=html;
+  if(_bst){ const b2=$(".linksbox.eqbox, .pickdlg .pickbox"); if(b2) b2.scrollTop=_bst; }
   tick();
 }
 function banners(){
@@ -3889,7 +3917,7 @@ function scrollToEl(el, smooth=true){
   window.scrollTo({ top:Math.max(0, scrollY+r.top-off-pad), behavior:smooth?"smooth":"auto" });
 }
 const LIVE_GO = ["demo","prop","plan","mode"];
-const liveOn = (g,k) => !!ST(g).liveGo?.[k+"-"+(S.ctl?.seg??"")] || (k==="plan" && ST("tech").planLive!=null);
+const liveOn = (g,k) => (flowStep()?.k===k && flowStep()?.who===g) || !!ST(g).liveGo?.[k+"-"+(S.ctl?.seg??"")] || (k==="plan" && ST("tech").planLive!=null);
 function goCoach(tab,target){
   { const fs=flowStep(), key=fs? fs.k+"-"+S.ctl.seg : ""; if(fs && LIVE_GO.includes(fs.k) && isOp(fs.who) && !ST(fs.who).liveGo?.[key]) saveSt(fs.who,{ liveGo:{ ...(ST(fs.who).liveGo||{}), [key]:Date.now() } }); }
   if(tab==="src" && target==="demo" && isOp("tech") && flowStep()?.k==="plan" && ST("tech").planLive==null) saveSt("tech",{ planLive:Date.now() });
@@ -4006,6 +4034,7 @@ const TABS = {
   gov:[["auth","授權討論"],["clash","交鋒題"],["qa","問與答"]],
   obs:[["flow","流程"]],
 };
+function tabBody(g, tab){ const f=(({ power:powerTab, src: g==="tech"? (()=>`<div class="demowrap"><div data-live="demo"></div><div data-live="bal2"></div></div>`) : socSrcTab, need:x=> x==="tech"? techNeedTab() : needOne()? (()=>{ const cq=decTab("soc", SOC_NEED_CARDS), nb=needOneTab(addBar("need")); return cq? `<div class="needcq2"><div>${nb}</div><div>${cq}</div></div>` : nb; })() : `<div class="stack">${addBar("need")}${needTab(x)}</div>`, dec:decTab, clash:clashTab, qa:qaTab, sec:secTab, auth:authTab, flow:flowTab, demo:x=>`<div class="stack">${techSrcTab(x)}</div>` }))[tab]; return f? f(g) : ""; }
 function viewPlay(){
   if(!S.rid || !S.ctl) return `<div class="landing">${banners()}<h1>進入</h1>${noRun()}</div>`;
   const g=myG(); if(!g) return joinView();
@@ -4016,7 +4045,7 @@ function viewPlay(){
   const badge={}; td.forEach(x=>badge[x.tab]=(badge[x.tab]||0)+1);
   let body;
   if(S.ctl.seg<0) body=`<div class="panel">等待主持人開始</div>`;
-  else body = ({ power:powerTab, src: g==="tech"? (()=>`<div class="demowrap"><div data-live="demo"></div><div data-live="bal2"></div></div>`) : socSrcTab, need:x=> x==="tech"? techNeedTab() : needOne()? (()=>{ const cq=decTab("soc", SOC_NEED_CARDS), nb=needOneTab(addBar("need")); return cq? `<div class="needcq2"><div>${nb}</div><div>${cq}</div></div>` : nb; })() : `<div class="stack">${addBar("need")}${needTab(x)}</div>`, dec:decTab, clash:clashTab, qa:qaTab, sec:secTab, auth:authTab, flow:flowTab, demo:x=>`<div class="stack">${techSrcTab(x)}</div>` })[S.tab](g);
+  else body = tabBody(g, S.tab);
   return `<div class="wrap">${banners()}
     <div class="hud"><div class="ptitle"><div class="pt-s">第一階段推演：單一節點孤島運轉</div><div class="pt-h">高雄前金區最後一盞燈</div></div><span class="clock" data-live="clock">17:30</span><span class="pill" data-live="commpill"></span>
       ${S.watch? `<span class="pill warn">主持人僅能觀看</span>${GKEYS.map(k=>`<a class="pill ${k===g?"sel":""}" href="#watch?g=${k}" style="padding:4px 12px;text-decoration:none">${GROUPS[k].name}</a>`).join("")}<a class="pill" href="#console" style="padding:3px 10px;text-decoration:none">回主控台</a>` : GKEYS.filter(isOp).length>1 && !lockG() ? GKEYS.filter(isOp).map(k=>`<button class="pill ${k===g?"sel":""}" data-act="switchg" data-g="${k}" style="padding:4px 12px">${GROUPS[k].name}</button>`).join("") : `<span class="pill">${g==="obs"?"觀看":gtag(g)}${S.me?.name?"・"+esc(S.me.name):""}${S.me?.view?"（觀看）":""}</span>`}
@@ -4143,7 +4172,9 @@ function eqAdjTxt(before, after, nacc){
   return parts.length? parts.join("；")+`（${dkw<=0?"−":"＋"}${Math.abs(+dkw.toFixed(2))} kW）` : "";
 }
 function eqRender(){ const b=$('.eqbox'), st=b? b.scrollTop : 0, ws=window.scrollY; render(); const b2=$('.eqbox'); if(b2) b2.scrollTop=st; if(window.scrollY!==ws) window.scrollTo(0,ws); }
-function eqPreview(it){ const en=S.draft.eqNeed||{}, offs=Object.keys(en).filter(id=>!en[id]); return { kc:eqKC(it), tiersFrom:Math.floor(simNow()), tag:"照目前勾選的設備試算", ...(offs.length? { served:{ ...needServed(), ...Object.fromEntries(offs.map(id=>[id,0])) } } : {}) }; }
+function eqPreview(it){ const en=S.draft.eqNeed||{}, nd=needDecs(), acc=needAccepted();   // Karen 1210：已接受的外部需求照勾選全部算進用電，和需求卡「接不住」用同一個標準
+  const on=n=> n.id in en? !!en[n.id] : !nd[n.id]?.off;
+  return { kc:eqKC(it), tiersFrom:Math.floor(simNow()), tag: acc.length? "照目前勾選試算（勾著的外部需求都供電）" : "照目前勾選的設備試算", ...(acc.length? { served:Object.fromEntries(acc.map(n=>[n.id, on(n)? n.qty : 0])) } : {}) }; }
 function eqRefresh(){ const it=S.draft.eq; if(!it) return; const kc=eqKC(it); for(let c=1;c<=5;c++){ const e=$(`[data-eqsub="${c}"]`); if(e) e.textContent=+kc[c].toFixed(2); }
   it.forEach(x=>{ const e=$(`[data-eqrow="${x.id}"]`); if(e) e.textContent=(+((+x.kw||0)*(+x.qty||0)).toFixed(2))+" kW"; }); { const ad=$('[data-eqadj]'); if(ad){ const t=eqAdjTxt(eqItems(), it, needAccepted()); ad.innerHTML= t? "本次調整："+esc(t) : `<span class="muted">勾掉要關的設備或外部需求，這裡會列出調整項目</span>`; } } const a=$('[data-eqall]'); if(a) a.textContent=+eqTotal(it).toFixed(2); const bl=$('[data-eqbal]'); if(bl && D("batt")) bl.innerHTML=balHTML(true, eqPreview(it)); }
 function hvJudge(items){   // Karen 1210（9）：目前電源方案技術上是否可行
@@ -4157,8 +4188,8 @@ function techNeedTab(){   // Karen 1210（19）：技術組判定每張需求的
   if(!needOne()) return `<div class="panel muted">需求卡抽出後，技術組在這裡判定供電來源。</div>`;
   const pd=needPending(), my=isOp("tech") && flowStep()?.k==="needsrc" && flowStep()?.id===pd?.id, srcs=allSources().filter(d=>{ const p=ST("tech").prop?.[d.id]; return p && p.verdict!=="不可行"; });
   let cur="";
-  if(pd){ const L=LOADS[pd.kind], hv=HV_NEED(pd), sel=(S.draft.njSel||{})[pd.id]||"", j=needJudge(pd.id);
-    const opt=(v,lbl,sub,bad)=>`<button class="njopt ${sel===v?"sel":""} ${bad?"bad":""}" data-act="njsel" data-id="${pd.id}" data-v="${v}"${!my? dis(true,"還沒輪到技術組") : bad? dis(true,bad) : ""}><b>${esc(lbl)}</b><span class="small">${sub}</span>${bad? `<span class="small bad">✗ ${esc(bad)}</span>` : ""}</button>`;
+  if(pd){ const L=LOADS[pd.kind], hv=HV_NEED(pd), selA=[].concat((S.draft.njSel||{})[pd.id]||[]), sel=selA.includes("reject")? "reject" : selA.length? "src" : "", j=needJudge(pd.id);
+    const opt=(v,lbl,sub,bad)=>`<button class="njopt ${selA.includes(v)?"sel":""} ${bad?"bad":""}" data-act="njsel" data-id="${pd.id}" data-v="${v}"${!my? dis(true,"還沒輪到技術組") : bad? dis(true,bad) : ""}><b><i class="njchk">${selA.includes(v)?"☑":"☐"}</i>${esc(lbl)}</b><span class="small">${sub}</span>${bad? `<span class="small bad">✗ ${esc(bad)}</span>` : ""}</button>`;
     const opts=[ opt("store","門市儲能",`${fmt1(capNow())} 度・已在門市`, hv? "門市儲能不支援 380V 三相" : ""),
       ...srcs.map(d=>{ const p=ST("tech").prop[d.id], pp=pipe(d.id), v380=(p.volt||[]).includes("380V 三相"); return opt(d.id,d.name,`${d.kwh!=null? fmt1(d.kwh)+" 度" : "電量待抽"}・${pp.x?.st==="live"? hm(pp.x.at)+" 接上" : pp.x? hm(pp.x.at)+" 可用" : "準備中"}${(p.volt||[]).length? "・"+esc(p.volt.join("／")) : ""}`, hv && !v380? "沒有選 380V 三相" : ""); }),
       `<button class="njopt rej ${sel==="reject"?"sel":""}" data-act="njsel" data-id="${pd.id}" data-v="reject"${my?"":dis(true,"還沒輪到技術組")}><b>技術不足，駁回</b><span class="small">駁回後不用輪到社會組</span></button>` ].join("");
@@ -4166,7 +4197,7 @@ function techNeedTab(){   // Karen 1210（19）：技術組判定每張需求的
       : `<div class="panel stack njpanel" data-coach="need-${pd.id}"><div class="eyebrow" style="color:var(--tech)">需求卡・技術組判定供電來源</div>
         ${pd.lead? `<div class="nc-lead">${esc(pd.lead)}</div>` : ""}<b style="font-size:19px">${esc(pd.title)}</b>
         <div class="small">${esc(pd.who)}：${esc(L.name)} ${pd.qty} ${esc(L.unit)}・${+(pd.qty*L.kw).toFixed(2)} kW${hv? `・<b class="warn">需要 380V 三相（高壓）</b>` : ""}${pd.urg!=null? `・${pd.urg} 分鐘內需要` : ""}</div>
-        <div class="njopts">${opts}</div>
+        <div class="small muted">可複選：一張需求可以由多個電源一起供電；選「技術不足，駁回」就不能再選電源。</div><div class="njopts">${opts}</div>
         <input data-input="njwhy" data-id="${pd.id}" value="${esc(S.draft["njwhy"+pd.id]||"")}" placeholder="${sel==="reject"? "駁回原因（必填）：例如沒有 380V 三相電源" : "說明（可不填）"}"${my?"":" readonly"}>
         <div class="row"><button class="primary" data-act="njsend" data-id="${pd.id}"${!my? dis(true,"還沒輪到技術組") : !sel? dis(true,"先選供電來源或駁回") : ""}>送出判定</button></div></div>`; }
   const done=needList().filter(n=>needJudge(n.id)), dc=needDecs();
@@ -4943,6 +4974,32 @@ function modeLiveHTML(){
     <div class="stack" style="gap:.4em">${a.choice? `<div class="opt sel"><span>${esc(eqSummary())}</span></div><div class="lveqcats">${EQ_CATS.map(k=>`<span><i style="background:${k.color}"></i>${esc(k.short)} ${+(kcOf(ST("soc"))[k.c]||0).toFixed(2)} kW</span>`).join("")}</div>` : `<div class="opt"><span>社會組正在選擇要開的設備…</span></div>`}</div>
     ${a.text?`<div class="small">理由：${esc(a.text)}</div>`:""}</div>`;
 }
+/* Karen 1210：所有決策畫面上實況（輪到哪組就同步投影該組畫面） */
+const MIR_STEPS = ["mode","needsrc","needdec","more","pick","rank"];
+const mirKey = fs => fs.k+"-"+(fs.id||"")+"-"+(S.ctl?.seg??"");
+function mirrorHTML(g, fs){
+  if(g==="soc" && S.eqDlg) return eqDlgHTML();
+  if(g==="tech" && fs.k==="pick"){ const d=pickDlgHTML(); if(d) return d; }
+  return tabBody(g, fs.tab||"dec");
+}
+function mirrorPush(){
+  const fs=flowStep(); if(!fs || !MIR_STEPS.includes(fs.k) || S.view!=="play") return;
+  const g=fs.who; if(!GKEYS.includes(g) || myG()!==g || !isOp(g)) return;
+  let html=""; try{ html=mirrorHTML(g, fs).replace(/ data-live="[^"]*"/g,"").replace(/ data-coach="[^"]*"/g,""); }catch(e){ return; }
+  const bx=[...document.querySelectorAll('.linksbox.eqbox, .pickdlg .pickbox')].find(e=>e.offsetParent), sc= bx && bx.scrollHeight>bx.clientHeight? +(bx.scrollTop/(bx.scrollHeight-bx.clientHeight)).toFixed(2) : 0;
+  const key=mirKey(fs); if(S.mirLast===key+html+sc) return; S.mirLast=key+html+sc;
+  w(dbAPI.doc(P("state","mir_"+g)).set({ k:key, html, sc, ts:Date.now() }));
+}
+function mirrorLiveHTML(){
+  const fs=flowStep(); if(!fs || !MIR_STEPS.includes(fs.k) || !GKEYS.includes(fs.who)) return "";
+  const g=fs.who, key=mirKey(fs), m=S.mir?.[g], ok=m && m.k===key, wide=ok && /class="(linksov|pickdlg)/.test(m.html);
+  return withSkip("mir-"+key, `<div class="intro lvmir ${wide?"wide":""}" style="--gc:${GROUPS[g].color}"><div class="lvmir-h"><span class="lvmir-tag">${esc(GROUPS[g].name)}・${esc(fs.t)}</span><span class="lvmir-sync">● 同步投影</span></div><div class="lvmir-b"><div class="lvmir-in">${ok? m.html : `<div class="panel muted">等${esc(GROUPS[g].name)}打開畫面……</div>`}</div></div></div>`);
+}
+function mirFit(){ const b=$('.lv-intro.mir .lvmir-b'), inn=b?.firstElementChild; if(!inn) return;
+  if(b.closest('.lvmir.wide')){ const bx=inn.querySelector('.linksbox, .pickbox'), g=flowStep()?.who; if(bx){ const t=(S.mir?.[g]?.sc||0)*(bx.scrollHeight-bx.clientHeight); if(Math.abs(bx.scrollTop-t)>2) bx.scrollTo({ top:t, behavior:"smooth" }); } return; }
+  if(inn.dataset.fit) return; inn.dataset.fit="1";
+  const W=b.clientWidth, H=b.clientHeight; let sc=1; for(let i=0;i<4;i++){ inn.style.width=(W/sc)+"px"; const ns=Math.min(1, H/Math.max(1,inn.scrollHeight)); if(Math.abs(ns-sc)<0.01){ sc=ns; break; } sc=ns; }
+  inn.style.width=(W/sc)+"px"; inn.style.transform= sc<1? `scale(${sc})` : ""; }
 function liveOverlayHTML(){
   const c=S.ctl; if(!c) return "";
   const k=flowStep()?.k;
@@ -4953,6 +5010,7 @@ function liveOverlayHTML(){
   const m=ST("soc").answers?.["1A-1"];
   if(m?.choice && m.sent!=null && c.seg>=1 && Date.now()-liveFirst("modedone-"+m.sent+m.choice)<15000){ const o=SCARDS[0].qs[0].opts.find(x=>x[0]===m.choice);
     return withSkip("modedone-"+m.sent, `<div class="intro lvdone"><div class="eyebrow" style="color:var(--soc)">社會組決定營運模式・${hm(m.sent)}</div><div class="in-big"><div class="num" style="color:var(--yellow)">${esc(o?.[1]||"")}</div>${m.text?`<div class="lbl">理由：${esc(m.text)}</div>`:""}</div></div>`); }
+  { const mh=mirrorLiveHTML(); if(mh) return mh; }
   if((k==="demo"||k==="prop") && S.ctl.seg>=1 && liveOn("tech",k)){ const th=techLiveHTML(); if(th) return withSkip("tech-"+k+"-"+S.ctl.seg, th); }
   if(k==="plan" && D("batt") && liveOn("tech","plan")) return withSkip("plan", `<div class="intro lvpanel"><div class="in-h">技術組示範：電源方案</div><div class="demowrap">${demoHTML(false)}${balHTML(true, demoPreview())}</div></div>`);
   if(k==="mode" && D("batt") && liveOn("soc","mode")) return withSkip("mode", `<div class="intro lvpanel"><div class="in-h">社會組決定營運模式</div><div class="demowrap modewrap">${modeLiveHTML()}${balHTML(true)}</div></div>`);
@@ -5091,7 +5149,7 @@ function drawer(){
 
 /* ---------- 成果牆 ---------- */
 /* Karen 1209：成果牆改成 5 個分類（總覽／技術組／社會組／治理組／交鋒題），不再自動拆頁；各組頁放自己的決定與提問；交鋒題頁顯示三組回答，未發布的也能在此發布 */
-const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","資源決策順序","控制組修正紀錄"] }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:["治理組討論"] } ];
+const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","資源決策順序","控制組修正紀錄"] }, { k:"交鋒題", g:null, c:"#ff8a5c", m:[], clash:true }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:["治理組討論"] } ];
 function wallGrpHTML(g){
   const nm=GROUPS[g].name, recs=SCARDS.filter(cardReleased).flatMap(sc=>sc.qs.filter(q=>q.g===g && !(q.rankQ && needOne())).map(q=>({ sc, q, a:ST(q.g).answers?.[q.id] })));
   const asks=allAsks().filter(a=>a.by===g || a.to===g);
@@ -5110,10 +5168,10 @@ function wallPage(){ const wv=$('.wallview'); if(!wv || window.WALL_ALL) return;
   if(!secs.length) return;
   const name=e=>((e.querySelector('.eyebrow')?.textContent||e.querySelector('h2,h3,b')?.textContent||"").trim().replace(/[（：].*$/,""));
   if(S.wallTab==null || S.wallTab>=WALL_CATS.length) S.wallTab=0; const cat=WALL_CATS[S.wallTab];
-  secs.forEach(e=>{ if(e.classList.contains('wl-gen')) return; const n=name(e), ci=WALL_CATS.findIndex(x=>x.m.some(m=>n.startsWith(m))); e.style.display= ci===S.wallTab? "" : "none"; e.querySelectorAll(':scope > *, :scope > * > *').forEach(k=>k.style.display=""); });
+  secs.forEach(e=>{ if(e.classList.contains('wl-gen')) return; if(e.classList.contains('wl-wait')){ e.style.display= cat.clash? "none" : ""; return; } const n=name(e), ci=WALL_CATS.findIndex(x=>x.m.some(m=>n.startsWith(m))); e.style.display= ci===S.wallTab? "" : "none"; e.querySelectorAll(':scope > *, :scope > * > *').forEach(k=>k.style.display=""); });
   let gen=wv.querySelector(':scope > .wl-gen'); if(!gen){ gen=document.createElement('div'); gen.className='wl-gen stack'; const anchor=wv.querySelector(':scope > .row:last-child'); wv.insertBefore(gen, anchor||null); }
   const gh= cat.g? wallGrpHTML(cat.g) : ""; if(gen.innerHTML!==gh) gen.innerHTML=gh; gen.style.display= gh? "" : "none";
-  { const cb=wv.querySelector(':scope > .wl-clashbox'); if(cb){ const ch=wallClashBoxHTML(); if(cb.innerHTML!==ch) cb.innerHTML=ch; } }
+  { const cb=wv.querySelector(':scope > .wl-clashbox'); if(cb){ const ch=wallClashBoxHTML(); if(cb.innerHTML!==ch) cb.innerHTML=ch; cb.style.display= cat.clash? "" : "none"; } }
   let bar=wv.querySelector('.wallbar2');
   const html=WALL_CATS.map((x,i)=>`<button class="wl-tab${i===S.wallTab?" on":""}" style="--wc:${x.c}" data-act="walltab" data-i="${i}">${i+1}　${x.k}</button>`).join("");
   if(!bar){ bar=document.createElement('div'); bar.className='wallbar2 wl-bar'; (wv.querySelector(':scope > .wl-h1')||wv.querySelector('.topbar')).after(bar); } if(bar.innerHTML!==html) bar.innerHTML=html; }
@@ -5121,11 +5179,10 @@ function viewWall(){
   if(!S.rid || !S.ctl) return `<div class="landing">${banners()}${noRun()}</div>`;
   const recs=SCARDS.filter(cardReleased).flatMap(sc=>sc.qs.map(q=>({ sc, q, a:ST(q.g).answers?.[q.id] })));
   return `${banners()}<div class="stack wallview">
-    <div class="topbar wallbar"><div class="titlebox"><div class="stagetitle">第一階段推演：單一節點孤島運轉 <a class="livebtn" href="#console">← 回主控台</a> <button class="livebtn fsbtn" data-act="fullscreen">${fsLbl()}</button></div><h1 style="font-family:var(--f-story);font-size:30px;font-weight:900">交鋒題</h1></div>
+    <div class="topbar wallbar"><div class="titlebox"><div class="stagetitle">第一階段推演：單一節點孤島運轉 <a class="livebtn" href="#console">← 回主控台</a> <button class="livebtn fsbtn" data-act="fullscreen">${fsLbl()}</button></div><h1 style="font-family:var(--f-story);font-size:30px;font-weight:900">成果牆</h1></div>
       <div class="bigclock"><div class="bc-top"><span class="muted small">現在時間</span></div><span class="t" data-live="hhmm">17:30</span></div></div>
     <div class="wl-clashbox"></div>
-    <h1 class="wl-h1" style="font-family:var(--f-story);font-size:30px;font-weight:900">成果牆</h1>
-    ${S.ctl.seg<3? `<div class="panel muted">主持人在主控台按「進入成果牆」後，這裡會顯示第一階段成果。</div>` : ""}
+    ${S.ctl.seg<3? `<div class="panel muted wl-wait">主持人在主控台按「進入成果牆」後，這裡會顯示第一階段成果。</div>` : ""}
     <div data-live="end"></div>
     <div data-live="results"></div>
     ${(S.ctl.notices||[]).length?`<div class="panel stack"><div class="eyebrow">控制組修正紀錄</div>${(S.ctl.notices||[]).map(n=>`<div class="small">${hm(n.at)} ${esc(n.text)}</div>`).join("")}</div>`:""}
@@ -5238,7 +5295,7 @@ function tick(){
     checkStories();
     checkCoach();
   }
-  if(S.view==="live"){ boCheck(); { const ih=liveOverlayHTML(), el=$('[data-live="lvintro"]'); upd('[data-live="lvintro"]', ih); { const cl=$('.cx-live:empty'), sv=$('.lv-stage .scene svg'); if(cl && sv) cl.appendChild(sv.cloneNode(true)); } if(el){ el.classList.toggle("on", !!ih); el.classList.toggle("host", !!ih && flowStep()?.who==="host"); { const f=$('.lv-pos-flow'), tb=$('.lv-titlebox'), rr=$('.lv-right'), lv1=$('.liveview'); if(f&&tb&&rr&&lv1){ const L=lv1.getBoundingClientRect(), a=tb.getBoundingClientRect().right-L.left+16, b=L.right-rr.getBoundingClientRect().left+16; f.style.left=a+"px"; f.style.right=b+"px"; f.style.transform="none"; f.style.maxWidth="none"; } } setTimeout(()=>{ const a=$('.lv-anbo'), c=$('.lv-intro.on.host .intro'), lv0=$('.liveview'); if(a&&c&&lv0){ const r=c.getBoundingClientRect(), L=lv0.getBoundingClientRect(), ah=a.getBoundingClientRect().height||120; a.style.left=(r.right-L.left-ah*0.95)+"px"; a.style.top=(r.bottom-L.top-ah*0.08)+"px"; } },60); } const w=$('.lv-intro .lvwrap'), lv=$('.liveview'); if(w && lv){ w.style.zoom=1; const z=Math.min(lv.clientWidth*0.92/Math.max(1,w.scrollWidth), lv.clientHeight*0.9/Math.max(1,w.scrollHeight)); w.style.zoom=z.toFixed(3); } }   // 大框以 1920×1080 為基準等比例縮放
+  if(S.view==="live"){ boCheck(); { const ih=liveOverlayHTML(), el=$('[data-live="lvintro"]'); upd('[data-live="lvintro"]', ih); { const cl=$('.cx-live:empty'), sv=$('.lv-stage .scene svg'); if(cl && sv) cl.appendChild(sv.cloneNode(true)); } if(el){ el.classList.toggle("on", !!ih); el.classList.toggle("mir", !!ih && ih.includes("intro lvmir")); mirFit(); el.classList.toggle("host", !!ih && flowStep()?.who==="host"); { const f=$('.lv-pos-flow'), tb=$('.lv-titlebox'), rr=$('.lv-right'), lv1=$('.liveview'); if(f&&tb&&rr&&lv1){ const L=lv1.getBoundingClientRect(), a=tb.getBoundingClientRect().right-L.left+16, b=L.right-rr.getBoundingClientRect().left+16; f.style.left=a+"px"; f.style.right=b+"px"; f.style.transform="none"; f.style.maxWidth="none"; } } setTimeout(()=>{ const a=$('.lv-anbo'), c=$('.lv-intro.on.host .intro'), lv0=$('.liveview'); if(a&&c&&lv0){ const r=c.getBoundingClientRect(), L=lv0.getBoundingClientRect(), ah=a.getBoundingClientRect().height||120; a.style.left=(r.right-L.left-ah*0.95)+"px"; a.style.top=(r.bottom-L.top-ah*0.08)+"px"; } },60); } const w=$('.lv-intro .lvwrap'), lv=$('.liveview'); if(w && lv){ w.style.zoom=1; const z=Math.min(lv.clientWidth*0.92/Math.max(1,w.scrollWidth), lv.clientHeight*0.9/Math.max(1,w.scrollHeight)); w.style.zoom=z.toFixed(3); } }   // 大框以 1920×1080 為基準等比例縮放
     updScene(); upd('[data-live="lvflow"]', lvFlowHTML()); upd('[data-live="lvgoal"]', lvGoalHTML());
     upd('[data-live="lvdash"]', liveDashHTML()); upd('[data-live="lvlists"]', lvListsHTML()); upd('[data-live="lvbal"]', D("batt")? balHTML(true, previewOn()? demoPreview() : (rankPreview(false) || undefined)) : ""); { const box=$('[data-live="lvbal"]'), el=box?.firstElementChild; if(el){ el.style.zoom=1; const z=Math.min(1, box.clientHeight/el.scrollHeight, box.clientWidth/el.scrollWidth); el.style.zoom=z>0? z.toFixed(3) : 1; } } upd('[data-live="lvalert"]', liveAlertHTML()); upd('[data-live="lvtl"]', liveTimelineHTML()); { const b=$('.lv-bot'), l=$('.lv-left'), v=$('.liveview'); if(b&&l&&v){ const em=!($('[data-live="lvbal"]')?.innerHTML||"").trim(); l.style.display=em?"none":""; b.style.minHeight=""; const fs=parseFloat(getComputedStyle(v).fontSize)||16; l.style.removeProperty("bottom"); const rr=$('.lv-right'); if(rr){ l.style.setProperty("right", Math.max(0, v.getBoundingClientRect().right-rr.getBoundingClientRect().right)+"px", "important"); } } } }
   if(S.view==="console" || S.view==="wall"){ const ids=[...S.needs.filter(n=>n.g==="soc"||n.g==="gov").map(n=>n.id), ...S.supply.map(x=>x.id)]; if(S.cardSeen) ids.filter(i=>!S.cardSeen.has(i)).forEach(i=>{ const n=S.needs.find(x=>x.id===i), x=S.supply.find(y=>y.id===i); if(((n||x).createdAt||0) < PAGE_T0) return; cardToast(n? "need" : "sup", n? `社會組新增需求卡 ${esc(n.no)}` : `技術組新增資源卡 ${esc(x.no)}`, n? `${esc(n.unit||"")}：${esc(n.need||"")}・${esc(cardKindName(n))} ${esc(n.pqty||"")}` : `${esc(x.unit||"")}・${esc(SRC_TYPES[x.kind]?.name||x.otherName||"其他")}・${fmt1(+x.pkwh||0)} 度`); }); S.cardSeen=new Set(ids); }
@@ -5269,7 +5326,7 @@ function tick(){
     }
   }
 }
-setInterval(()=>{ if(S.view){ runCache.key=""; tick(); } },1000);
+setInterval(()=>{ if(S.view){ runCache.key=""; tick(); try{ mirrorPush(); }catch(e){} } },1000);
 setInterval(()=>{ if(!S.ctl || !S.view) return; const T=simNow(); document.querySelectorAll('[data-live="clock"]').forEach(el=>el.textContent=clockLabel(T)); document.querySelectorAll('[data-live="hhmm"]').forEach(el=>el.textContent=hmsLabel(T)); document.querySelectorAll('[data-live="countdown"]').forEach(el=>{ const l=STAGE_END-T; el.textContent= l>0? dur(l) : "已結束"; }); },200);
 
 /* ============================================================
@@ -5351,8 +5408,11 @@ document.addEventListener("click", async ev=>{
     case "undono": S.undoAsk=null; render(); break;
     case "needone": doNeedOne(); break;
     case "needend": { const why=needEndWhy(); if(why){ toast(why); break; } ctlUpdate({ needDraw:{ ...S.ctl.needDraw, end:nowM() } }); break; }
-    case "njsel": { S.draft.njSel={ ...(S.draft.njSel||{}), [d.id]: (S.draft.njSel||{})[d.id]===d.v? null : d.v }; render(); break; }
-    case "njsend": { const v=(S.draft.njSel||{})[d.id]; if(!v){ toast("先選供電來源或駁回"); break; } if(flowStep()?.k!=="needsrc" || flowStep()?.id!==d.id){ toast("還沒輪到技術組判定這張"); break; }
+    case "njsel": { const cur=[].concat((S.draft.njSel||{})[d.id]||[]); let nx;   // Karen 1210：供電來源可複選，駁回與電源互斥
+      if(d.v==="reject") nx = cur.includes("reject")? [] : ["reject"];
+      else nx = cur.includes(d.v)? cur.filter(x=>x!==d.v) : [...cur.filter(x=>x!=="reject"), d.v];
+      S.draft.njSel={ ...(S.draft.njSel||{}), [d.id]: nx.length? nx : null }; render(); break; }
+    case "njsend": { const va=[].concat((S.draft.njSel||{})[d.id]||[]), v= va.includes("reject")? "reject" : va.length? va : null; if(!v){ toast("先選供電來源或駁回"); break; } if(flowStep()?.k!=="needsrc" || flowStep()?.id!==d.id){ toast("還沒輪到技術組判定這張"); break; }
       const why=($(`[data-input="njwhy"][data-id="${d.id}"]`)?.value||"").trim(); if(v==="reject" && !why){ toast("駁回要寫原因"); break; }
       if(saveSt("tech",{ needJudge:{ ...(ST("tech").needJudge||{}), [d.id]:{ v: v==="reject"? "reject" : "ok", src: v==="reject"? null : v, why, at:T, ts:Date.now() } } })){ S.draft.njSel[d.id]=null; delete S.draft["njwhy"+d.id]; toast(v==="reject"? "已駁回，這張不用輪到社會組" : "已判定供電來源，換社會組決定"); } render(); break; }
     case "clashsave": { const g=myG(), i=+d.i, t=($(`[data-input="clashans"][data-i="${i}"]`)?.value||"").trim(); if(!t){ toast("先寫內容"); break; } if(saveSt(g,{ clashAns:{ ...(ST(g).clashAns||{}), [i]:{ text:t, at:T, ts:Date.now() } } })){ delete S.draft["clash"+i]; toast("已送出，成果牆會顯示"); } render(); break; }
