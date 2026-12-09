@@ -1889,6 +1889,14 @@ body.bo-cine .lv-top,body.bo-cine .lv-right,body.bo-cine .lv-left,body.bo-cine .
 .dmtab td{vertical-align:top;padding:10px 12px;line-height:1.55}
 .dmtab .adv{color:#ffe7a3}
 .gtuse{color:#c9b8ff}
+.gla-row{display:grid;grid-template-columns:200px 1fr;gap:14px;padding:12px 0;border-top:1px solid #1f2a33}
+.gla-row:first-child{border-top:0}
+.gla-n{display:flex;gap:8px;align-items:center}
+.gla-b{display:grid;gap:8px}
+.gla-ls{display:flex;gap:18px;flex-wrap:wrap}
+.gla-l{display:inline-flex;gap:6px;align-items:center}
+.gla-a,.gla-qs{display:grid;gap:4px}
+.gla-q{padding:6px 10px;border-left:3px solid #3a4652;background:rgba(255,255,255,.03);border-radius:6px}
 .njopt.rej{border-color:#7a3b3b}.njopt.rej.sel{outline-color:#ff7a6a;background:rgba(255,122,106,.12)}
 .nc-judge{margin:2px 0}
 .clq{border:1px solid var(--line,#2a3440);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
@@ -3307,6 +3315,19 @@ function storeStrategyHTML(){
     { s:"整夜結果", sub:"", how:`門市${E.ok? `<b class="ok">撐到 23:30</b>` : `<b class="bad">${E.till} 斷電</b>`}（目標 23:30）・外部需求服務約 ${ppl} 人次`, why:"", res:"", adv:"" } ];
   return `<div class="tablewrap"><table class="dmtab"><thead><tr><th style="width:130px">決策情境</th><th>店長怎麼做</th><th>考量什麼</th><th style="width:190px">結果</th><th style="width:300px">建議</th></tr></thead><tbody>${rowsH.map(r=>`<tr><td><b>${r.s}</b>${r.sub? `<div class="small muted">${r.sub}</div>` : ""}</td><td>${r.how}</td><td class="small">${r.why}</td><td class="small">${r.res}</td><td class="small adv">${r.adv? "💡 "+r.adv : ""}</td></tr>`).join("")}</tbody></table></div>`;
 }
+
+function govLightAnsHTML(){   // Karen 1210：治理組回答、交叉提問放在總覽最下面，和電源燈號一一對應
+  const tp=ST("tech").prop||{}, ans=ST("gov").topicAns||{}, asks=allAsks();
+  const defs=allSources().filter(d=>tp[d.id]), ids=new Set(defs.map(d=>d.id));
+  const askH=a=>{ const r=replyOf(a); return `<div class="gla-q"><span class="small">${hm(a.at)} ${gtag(a.by)} <span class="muted">→</span> ${toTag(a)}</span><div><b>問：</b>${esc(a.q)}</div><div class="${r?.text?"":"dim"}"><b>答：</b>${r?.text? esc(r.text) : "尚未回答"}</div></div>`; };
+  const chip=l=> l? `<span class="gla-l"><i class="lbulb sm l${l.v||"0"}"></i>${esc(l.l)}：<b class="${l.v==="y"?"ok":l.v==="n"?"bad":l.v==="u"?"warn":"muted"}">${esc(l.t)}</b></span>` : "";
+  const rows=defs.map(d=>{ const ls=srcLights(d.id)||[], a=ans[d.name], qs=asks.filter(x=>x.src===d.id);
+    return `<div class="gla-row"><div class="gla-n">${iconId(d.id,26)}<b>${esc(d.name)}</b></div><div class="gla-b">
+      <div class="gla-a"><span class="eyebrow" style="color:var(--gov,#b9a2ff)">治理組回答</span>${a?.text? `<div style="white-space:pre-wrap">${esc(a.text)}</div>` : tp[d.id]?.verdict==="不可行"? `<div class="dim">技術不可行、未採用，不用討論</div>` : `<div class="dim">治理組尚未回答</div>`}</div>
+      ${qs.length? `<div class="gla-qs"><span class="eyebrow">交叉提問</span>${qs.map(askH).join("")}</div>` : ""}</div></div>`; }).join("");
+  const other=asks.filter(a=>!a.src || !ids.has(a.src));
+  return (rows || `<div class="small muted">技術組還沒有提出外部電源。</div>`) + (other.length? `<div class="gla-row"><div class="gla-n"><b>其他交叉提問</b></div><div class="gla-b"><div class="gla-qs">${other.map(askH).join("")}</div></div></div>` : "");
+}
 function resultsHTML(){
   if(!S.ctl || S.ctl.seg<3) return "";
   return `<div class="stack"><div class="panel stack"><div class="eyebrow">門市服務量表（表 8-3）</div>${serviceTable(true)}</div>
@@ -3314,7 +3335,8 @@ function resultsHTML(){
     <div class="panel stack"><div class="eyebrow">${needOne()? "社會組需求決定（先接受的先供電）" : "社會組需求排序"}</div>${rankTable()}</div>
     <div class="panel stack"><div class="eyebrow">交鋒題（成果討論）</div><ol class="topics">${CLASHES.map((q,i)=>`<li class="${S.ctl.clash===i?"warn":""}">${esc(q)} <button class="small" data-act="clash" data-i="${S.ctl.clash===i?-1:i}">${S.ctl.clash===i?"收起":"顯示給全場"}</button></li>`).join("")}</ol></div>
     <div class="panel stack"><div class="eyebrow">技術組討論</div>${techTopicsHTML()}</div>
-    <div class="panel stack"><div class="eyebrow">治理組討論：這過程中有沒有授權？出事誰負責？</div>${govTopicsHTML()}</div></div>`;
+    <div class="panel stack"><div class="eyebrow">治理組討論：這過程中有沒有授權？出事誰負責？</div>${govTopicsHTML()}</div>
+    <div class="panel stack"><div class="eyebrow">治理組回答與交叉提問（對應上方電源燈號）</div>${govLightAnsHTML()}</div></div>`;
 }
 function holdHTML(host){
   const c=S.ctl; if(!c) return "";
@@ -4598,7 +4620,6 @@ function secTab(){
 function govTopics(){   // 依遊戲順序；到了該步驟才出現（ready）
   const R=run(), out=[], rk=ST("soc").rank;
   const Q="店長同意使用這項資源：事後由誰承認授權？設備（含用電設備）損壞由誰負責？";   // Karen 1210（23）：依使用順序列出內外部資源
-  if(S.ctl?.seg>=1){ out.push({ k:"UPS", when:"17:30 起", q:`「UPS」（內部資源）：${Q}` }); out.push({ k:"門市儲能", when:"17:30 起", q:`「門市儲能」（內部資源）：${Q}` }); }
   allSources().map(d=>({ d, pp:pipe(d.id) })).filter(x=>x.pp.p && !x.pp.ret && x.pp.p.verdict!=="不可行").sort((a,b)=>(a.pp.p.at-b.pp.p.at)||((a.pp.p.ts||0)-(b.pp.p.ts||0))).forEach(({d,pp})=>out.push({ k:d.name, when:`技術組 ${hm(pp.p.at)} 引進`, q:`「${d.name}」（外部資源・需要${(pp.p.who||[]).join("、")||"—"}同意）：${Q}` }));
   return out;
 }
@@ -5241,7 +5262,7 @@ function drawer(){
 
 /* ---------- 成果牆 ---------- */
 /* Karen 1209：成果牆改成 5 個分類（總覽／技術組／社會組／治理組／交鋒題），不再自動拆頁；各組頁放自己的決定與提問；交鋒題頁顯示三組回答，未發布的也能在此發布 */
-const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","控制組修正紀錄"] }, { k:"交鋒題", g:null, c:"#ff8a5c", m:[], clash:true }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:["治理組討論"] } ];
+const WALL_CATS=[ { k:"總覽", g:null, c:"#f3c531", m:["第一階段成果","門市服務量表","控制組修正紀錄","治理組回答與交叉提問"] }, { k:"交鋒題", g:null, c:"#ff8a5c", m:[], clash:true }, { k:"技術組", g:"tech", c:"#56d0e4", m:["技術組電源方案","技術組討論"] }, { k:"社會組", g:"soc", c:"#ff9db1", m:["社會組需求決定","社會組需求排序"] }, { k:"治理組", g:"gov", c:"#b9a2ff", m:[] } ];
 function wallGrpHTML(g){
   const nm=GROUPS[g].name, recs=SCARDS.filter(cardReleased).flatMap(sc=>sc.qs.filter(q=>q.g===g && !(q.rankQ && needOne())).map(q=>({ sc, q, a:ST(q.g).answers?.[q.id] })));
   const asks=allAsks().filter(a=>a.by===g || a.to===g);
@@ -5253,7 +5274,7 @@ function wallClashBoxHTML(){
   return `<div class="wl-cbox-note muted">全體討論時主持人隨時點名，被點名的組直接回答，或說明「做不到，卡在哪裡」</div>${CLASHES.map((q,i)=>{ const [dir,...rest]=q.split("："), [a,b]=dir.split(/\s*→\s*/), live=cur===i;
     const tag=t=>{ const k=GKEYS.find(k=>GROUPS[k].name===t); return k? `<span style="color:${GROUPS[k].color};font-weight:900">${esc(t)}</span>` : esc(t||""); };
     const c=clashParse(q), gs=[c.to, ...GKEYS.filter(k=>k!==c.to)], an=gs.map(k=>{ const x=(ST(k).clashAns||{})[i]; return x? `<div class="wl-cans"><span style="color:${GROUPS[k].color};font-weight:900">${esc(GROUPS[k].name)}${k===c.to?"（主答）":""}</span>${esc(x.text)}</div>` : ""; }).join("");
-    return `<div class="wl-crow${live?" live":""}"><b class="wl-no">${i+1}</b><span>${tag(a)} <span class="muted">→</span> ${tag(b)}</span><span class="wl-cq">${esc(rest.join("："))}</span><button class="small" data-act="clash" data-i="${live?-1:i}">${live?"收起":"顯示給全場"}</button></div>${an || `<div class="wl-cans muted">還沒有組別填寫</div>`}`; }).join("")}${(()=>{ const asks=allAsks(); return `<div class="wl-cbox-note muted" style="margin-top:10px">遊戲過程中的交叉提問（某組問某組）</div>`+(asks.length? asks.map(a=>{ const r=replyOf(a); return `<div class="wl-crow ask"><b class="wl-no">${hm(a.at)}</b><span>${gtag(a.by)} <span class="muted">→</span> ${toTag(a)}</span><span class="wl-cq wl-pre">${esc(a.q)}<div class="small ${r?.text?"ok":"dim"}">${r?.text? "答："+esc(r.text) : "尚未回答"}</div></span><span></span></div>`; }).join("") : `<div class="small muted">目前沒有交叉提問。</div>`); })()}`;
+    return `<div class="wl-crow${live?" live":""}"><b class="wl-no">${i+1}</b><span>${tag(a)} <span class="muted">→</span> ${tag(b)}</span><span class="wl-cq">${esc(rest.join("："))}</span><button class="small" data-act="clash" data-i="${live?-1:i}">${live?"收起":"顯示給全場"}</button></div>${an || `<div class="wl-cans muted">還沒有組別填寫</div>`}`; }).join("")}`;
 }
 function wallPage(){ const wv=$('.wallview'); if(!wv || window.WALL_ALL) return;
   const secs=[...wv.querySelectorAll(':scope > .panel, :scope > [data-live="end"] > *, :scope > [data-live="results"] > .stack > *, :scope > [data-live="results"] > .panel')];
