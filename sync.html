@@ -1816,6 +1816,38 @@ html.fsmode .topbar{margin-top:0 !important}
 .wl-cb{margin-top:8px;font-size:15px}
 .wl-ans{display:grid;grid-template-columns:90px 1fr auto;gap:10px;padding:5px 0;border-top:1px solid rgba(255,255,255,.06)}
 @media (max-width:900px){.wl-ch{grid-template-columns:auto 1fr;}.wallbar2.wl-bar{flex-wrap:wrap}.wallbar2.wl-bar .wl-tab{font-size:16px !important;flex:1 1 30%}}
+/* Karen 1209：停電動畫 */
+#bo{position:fixed;inset:0;pointer-events:none;z-index:9000;--bar:clamp(84px,13vh,132px)}
+#bo-dark{position:absolute;inset:0;background:radial-gradient(ellipse 70% 60% at 48% 52%,rgba(0,0,0,0) 0%,rgba(0,0,0,.45) 55%,rgba(0,0,0,.88) 100%);opacity:0;transition:opacity 2.8s ease}
+#bo-red{position:absolute;inset:0;opacity:0;transition:opacity .4s}
+#bo-red.on{opacity:1;animation:boPulse 1.1s ease-in-out infinite}
+@keyframes boPulse{0%,100%{box-shadow:inset 0 0 90px 10px rgba(255,46,46,.18)}50%{box-shadow:inset 0 0 200px 50px rgba(255,46,46,.5)}}
+#bo .bo-bar{position:absolute;left:0;right:0;height:var(--bar);background:#05070a;transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+#bo-top{top:0;transform:translateY(-101%)}
+#bo-bot{bottom:0;transform:translateY(101%)}
+#bo.in #bo-top,#bo.in #bo-bot{transform:none}
+#bo .bo-tape{position:absolute;left:0;right:0;height:6px;background:repeating-linear-gradient(-45deg,#f3c531 0 14px,#111 14px 28px);opacity:0;transition:opacity .3s}
+#bo-top .bo-tape{bottom:0}#bo-bot .bo-tape{top:0}
+#bo.alarm .bo-tape{opacity:.9}
+#bo-cap{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;gap:26px;padding:22px 32px;white-space:nowrap;background:linear-gradient(90deg,rgba(5,7,10,0) 0%,rgba(5,7,10,.82) 18%,rgba(5,7,10,.82) 82%,rgba(5,7,10,0) 100%);opacity:0;transition:opacity .45s}
+#bo-cap.on{opacity:1}
+#bo-time{font-variant-numeric:tabular-nums;font-weight:900;font-size:clamp(30px,4.4vh,44px);color:#ff5a4f;letter-spacing:.04em;padding-right:26px;border-right:1px solid rgba(255,255,255,.22);line-height:1}
+#bo-time small{font-size:.42em;font-weight:700;color:#8e9aa8;letter-spacing:.12em;margin-right:.5em;vertical-align:middle}
+#bo-txt{display:flex;align-items:baseline;gap:22px}
+#bo-txt .t{font-size:clamp(30px,4.4vh,44px);font-weight:900;color:#fff;line-height:1.1;letter-spacing:.02em}
+#bo-txt .s{font-size:clamp(17px,2.4vh,22px);font-weight:600;color:#b9c4d0}
+#bo-cap.calm #bo-time{color:#f3c531}
+#bo-cap.calm #bo-txt .t{color:#ffe7a3;text-shadow:0 0 22px rgba(243,197,49,.45)}
+.bo-shk.on{animation:boShake .45s linear 2}
+@keyframes boShake{0%,100%{transform:none}25%{transform:translate(-4px,2px)}50%{transform:translate(4px,-2px)}75%{transform:translate(-2px,-2px)}}
+.lv-top,.lv-right,.lv-left,.lv-bot,.lv-pos-flow,.lv-pos-alert,.lv-pos-tl,.lv-anbo{transition:opacity .6s}
+body.bo-cine .lv-top,body.bo-cine .lv-right,body.bo-cine .lv-left,body.bo-cine .lv-bot,body.bo-cine .lv-pos-flow,body.bo-cine .lv-pos-alert,body.bo-cine .lv-pos-tl,body.bo-cine .lv-anbo{opacity:0}
+@media (prefers-reduced-motion:reduce){.bo-shk.on,#bo-red.on{animation:none}}
+/* Karen 1209：下一步提示驚嘆號 */
+.bang-host{position:relative !important;overflow:visible !important}
+.bang{position:absolute;top:-9px;right:-9px;width:22px;height:22px;border-radius:50%;background:#f3c531;color:#111;font:900 15px/22px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #0b0f15,0 2px 6px rgba(0,0,0,.5);pointer-events:none;z-index:5;animation:bangPulse 1.6s ease-in-out infinite}
+@keyframes bangPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.bang{animation:none}}
 </style>
 </head>
 <body>
@@ -2335,7 +2367,10 @@ const answered = (g,q) => { const a=ST(g).answers?.[q.id]; return !!(a?.choice |
 /* ============================================================
    流程：一次一組，「送出」後才換下一組
    ============================================================ */
-const isOut = () => !!S.ctl && (S.ctl.seg>=1 || !!S.ctl.outage || !!S.ctl.read);   // 發出狀況卡 1-A 才停電（宣讀情境在停電之後）
+const isOut = () => !!S.ctl && (S.ctl.seg>=1 || !!S.ctl.outage || !!S.ctl.read)
+/* Karen 1209：按「發出狀況卡 1-A：全市停電」後，現場實況先維持有電 4 秒，再播約 10 秒停電動畫，之後才變暗、跳出停電卡 */
+const BO_DELAY=4000, BO_MS=10600;
+const boHold = () => { const o=S.ctl?.outage; return !!o && S.ctl.seg===0 && !S.ctl.read && Date.now()-(o.ts||0) < BO_DELAY+BO_MS; };;   // 發出狀況卡 1-A 才停電（宣讀情境在停電之後）
 const FLOW_ORDER = { 0:["outage","read","unmod","cerh"], 1:["batt","demo","ev","plan","mode","to1b"], get 2(){ return needOne()? ["needs","needdec","c1C","c1D","more","pick","prop","c1E","toend"] : ["needs","more","pick","prop","rank","toend"]; }, 3:["wall"] };
 const FLOW_LABEL = { outage:["host","發出狀況卡 1-A：全市停電"], c1C:["host","發出狀況卡 1-C（19:00 快卡）"], c1D:["host","發出狀況卡 1-D（19:30）"], c1E:["host","發出狀況卡 1-E（20:30）"], cq:["soc","回答狀況卡"], unmod:["host","未經改造的門市：最多撐 30 分鐘～2 小時"], cerh:["host","揭曉：CERH 改造門市，進入狀況卡 1-A"], spare:["host","備用卡"], attack:["host","抽「網攻」"], read:["host","宣讀情境"], batt:["host","抽「儲能電量」"], start:["host","發出狀況卡 1-A"], auth1:["gov","回答：店長有權自己決定嗎？"], demo:["tech","技術說明：店前電動車、門口換電站、移動式儲能"], plan:["tech","電源方案：降到哪一級"], more:["soc","決定要不要請技術組找更多外部電源"], pick:["tech","指定外部電源"], supdraw:["host","指定外部電源"], combo:["host","抽資源卡（至少 2 張）"], ev:["host","抽三種外部電源的電量（一次抽完）"], swap:["host","抽「門口換電站」電量"], mob:["host","抽「移動式儲能」電量"], prop:["tech","技術說明：新的外部電源"], sat:["tech","啟用門市衛星"], auth:["gov","授權外部電源"], mode:["soc","決定營運模式"], to1b:["host","發出狀況卡 1-B（18:30）"], needs:["host","抽需求卡"], needdec:["soc","決定接不接受這項需求"], rank:["soc","需求排序"], toend:["host","第一階段成果展示（23:30）"], wall:["host","成果展示（在成果牆）"] };
 const SAY = {
@@ -3254,7 +3289,7 @@ function sceneShot(){   // 鏡頭對準世界座標（門市正面在 y=7，門�
     blackout: at(3.6,7.2,1.1,2.5,"blackout"), curb: at(2.8,7.8,0.8,1.95,"curb"), mode: at(4.2,7.0,1.2,2.6,"mode"),
     queue: at(3.6,8.2,0.8,2.7,"queue"), src: at(3.5,2.5,0.5,1.25,"src"), to1b: at(3.5,7,1.0,1.9,"to1b"),
     night: at(3.8,7.2,1.0,2.0,"night"), spare: at(3.8,7,1.0,1.9,"spare"), cerh: at(6,5.5,2.4,1.9,"cerh") })[key];
-  if(seg<=0) return k==="cerh"? shot("cerh") : k==="read"? shot("blackout") : W;
+  if(seg<=0) return k==="cerh"? shot("cerh") : k==="read" && !boHold()? shot("blackout") : W;
   if(seg>=3) return W;
   if(k==="spare") return shot("spare");
   if(seg===1){
@@ -3340,6 +3375,45 @@ function sceneProps(shot, R, sh){
   if(key==="cerh") g+=scCallout(8.4,6.1,sh+1.5,"CERH 改造：門市儲能＋能源管理系統","每套約 10 度・可撐 6–8 小時","#3fd08f",z,{ up:40, dx:40 });
   return g;
 }
+/* Karen 1209：停電動畫（只在現場實況播放；以 outage.ts 為準，每次停電只播一次） */
+function boCheck(){
+  const o=S.ctl?.outage; if(S.view!=="live" || !o || !boHold()) return;
+  if(S.boKey===o.ts) return; S.boKey=o.ts;
+  const t0=(o.ts||Date.now())+BO_DELAY, late=Date.now()-t0; if(late>2500) return;   // 太晚打開現場實況就不補播
+  setTimeout(boPlay, Math.max(0,-late));
+}
+function boPlay(){
+  if(!boHold()) return;
+  document.getElementById("bo")?.remove();
+  const ov=document.createElement("div"); ov.id="bo";
+  ov.innerHTML=`<div id="bo-dark"></div><div id="bo-red"></div><div class="bo-bar" id="bo-top"><div class="bo-tape"></div></div><div class="bo-bar" id="bo-bot"><div class="bo-tape"></div></div><div id="bo-cap"><div id="bo-time"><small>第一日</small>17:30</div><div id="bo-txt"><div class="t"></div><div class="s"></div></div></div>`;
+  document.body.appendChild(ov);
+  const g=id=>document.getElementById(id), T0=Date.now(), el=()=>Date.now()-T0;
+  const wins=()=>[...document.querySelectorAll('.liveview .sc-lit[fill="url(#scWin)"]')], store=()=>[...document.querySelectorAll('.liveview .sc-lit:not([fill="url(#scWin)"])')], sigs=()=>[...document.querySelectorAll('.liveview .sc-sig,.liveview .sc-sign')];
+  const cap=(time,a,b,calm)=>{ const c=g("bo-cap"); if(!c) return; c.classList.remove("on"); setTimeout(()=>{ if(!g("bo-time")) return; g("bo-time").innerHTML="<small>第一日</small>"+time; c.querySelector(".t").textContent=a; c.querySelector(".s").textContent=b; c.classList.toggle("calm",!!calm); c.classList.add("on"); },420); };
+  const shk=document.querySelector(".liveview"); shk?.classList.add("bo-shk");
+  const T=[]; const at=(ms,f)=>T.push(setTimeout(f,ms));
+  at(150,()=>wins().forEach(e=>{ e.style.transition="opacity .08s"; e.style.opacity=".35"; }));
+  at(270,()=>wins().forEach(e=>{ e.style.opacity=""; }));
+  at(560,()=>wins().forEach(e=>{ e.style.opacity=".18"; }));
+  at(700,()=>wins().forEach(e=>{ e.style.opacity=""; }));
+  at(900,()=>{ document.body.classList.add("bo-cine"); ov.classList.add("in","alarm"); g("bo-red")?.classList.add("on"); shk?.classList.add("on"); });
+  at(1100,()=>cap("17:30","全市停電","高雄全區失去供電"));
+  at(1600,()=>{ const d=g("bo-dark"); if(d) d.style.opacity=1; });
+  at(3700,()=>cap("17:31","手機沒有訊號","電話、網路都斷了；總部聯絡不上"));
+  at(6200,()=>{ g("bo-red")?.classList.remove("on"); ov.classList.remove("alarm"); S.boGlow=true; cap("17:32","整座城市，只剩一家門市亮著","店長，只能自己決定。",true); });
+  at(9600,()=>g("bo-cap")?.classList.remove("on"));
+  at(10100,()=>{ ov.classList.remove("in"); document.body.classList.remove("bo-cine"); });
+  // 熄燈：依位置由遠到近，每 100 ms 依經過時間套用（街景重畫後也會補上）
+  const off=e=>{ if(e.style.opacity!=="0.06"){ e.style.transition="opacity .3s"; e.style.opacity=".06"; e.style.filter="none"; } };
+  const iv=setInterval(()=>{
+    const ms=el();
+    if(ms>BO_MS+400 || !boHold()){ clearInterval(iv); T.forEach(clearTimeout); ov.remove(); document.body.classList.remove("bo-cine"); shk?.classList.remove("on","bo-shk"); S.boGlow=false; runCache.key=""; scheduleRender(); return; }
+    if(ms>1300){ const ws=wins().map(e=>[e,e.getBoundingClientRect().top]).sort((a,b)=>a[1]-b[1]); const n=Math.floor(Math.min(1,(ms-1300)/3400)*ws.length); for(let i=0;i<n;i++) off(ws[i][0]); }
+    if(ms>1800) sigs().forEach(off);
+    if(S.boGlow) store().forEach(e=>{ e.style.filter="drop-shadow(0 0 14px rgba(255,230,160,1)) drop-shadow(0 0 40px rgba(255,200,90,.8))"; });
+  },100);
+}
 function updScene(){
   const el=$('[data-live="scene"]'); if(!el) return;
   if(!S.ctl){ if(el.innerHTML) el.innerHTML=""; return; }
@@ -3377,7 +3451,7 @@ function sceneHTML(){
   if(!S.ctl) return "";
   const R=D("batt")? run() : null, c=S.ctl;
   const kcS = kcOf(ST("soc")), tiers = { 1:(kcS[1]+kcS[2])>0, 2:kcS[3]>0, 3:(kcS[4]+kcS[5])>0 };
-  const pre = !isOut();                 // 停電前（發出狀況卡 1-A 才停電）
+  const pre = !isOut() || boHold();     // 停電前（發出狀況卡 1-A 才停電；停電動畫播完前仍算有電）
   SC_CITY_LIT = pre;
   const dark = pre? false : (!R || R.darkNow);
   const on = t => pre || (!dark && tiers[t]!==false);
@@ -4612,7 +4686,7 @@ function liveOverlayHTML(){
 const OUTAGE_CARD = `<div class="intro readc"><div class="in-h">115 年 12 月 10 日（星期四）17:30</div><div class="in-big"><div class="num">高雄全市停電</div><div class="lbl">電話與網路同時中斷，總部聯絡不上。</div></div></div>`;
 function introHTML(){   // 開場：未經改造的門市／CERH 揭曉（只在主控台與現場實況顯示）
   const k=S.ctl?.seg===0? flowStep()?.k : null;
-  if(k==="read") return OUTAGE_CARD;   // 宣讀情境時先看停電前的街景；發出狀況卡 1-A 才跳出「高雄全市停電」
+  if(k==="read") return boHold()? "" : OUTAGE_CARD;   // 宣讀情境時先看停電前的街景；發出狀況卡 1-A 才跳出「高雄全市停電」
   if(k==="unmod") return `<div class="intro unmod"><div class="in-h">如果這是一家普通超商門市……</div>
     <div class="in-big"><div class="lbl">依超商門市現行斷電作業，最多能撐</div><div class="num">30 分鐘～2 小時</div><div class="lbl">只有 UPS；UPS 用完後沒有其他備援</div></div>
     <div class="iflow">${[
@@ -4839,6 +4913,24 @@ function supplyForm(entry){
 }
 
 /* ---------- 每秒更新 ---------- */
+/* Karen 1209：現在輪到你時，在下一個要按的按鈕右上角加一個小驚嘆號 */
+function bangTarget(){
+  if(!S.ctl) return null;
+  if(S.view==="console") return $('.hostnext .hc-act button:not([disabled])');
+  if(S.view!=="play" || !S.me || !isOp(myG())) return null;
+  const g=myG(), top=coachList(g).filter(x=>x.id.startsWith("flow-") || !S.seen.has("ack-"+x.id))[0]; if(!top) return null;
+  if(top.tab && S.tab!==top.tab){ const tb=$(`[data-act="tab"][data-tab="${top.tab}"]`); if(tb) return tb; }
+  const el=top.target && $(`[data-coach="${top.target}"]`); if(!el) return null;
+  if(el.matches("button")) return el;
+  const bs=[...el.querySelectorAll("button")].filter(b=>!b.disabled && b.offsetParent);
+  return bs.find(b=>/\bprimary\b/.test(b.className)) || bs[0] || null;
+}
+function bangUpdate(){
+  let tg=null; try{ tg=bangTarget(); }catch(e){}
+  document.querySelectorAll(".bang").forEach(b=>{ if(b.parentElement!==tg){ b.parentElement?.classList.remove("bang-host"); b.remove(); } });
+  if(tg && !tg.querySelector(":scope > .bang")){ tg.classList.add("bang-host"); const b=document.createElement("span"); b.className="bang"; b.textContent="!"; b.setAttribute("aria-hidden","true"); tg.appendChild(b); }
+}
+setInterval(bangUpdate,500);
 function tick(){
   if(!S.ctl) return;
   document.querySelectorAll("[data-cd]").forEach(el=>{ const left=Math.max(0,+el.dataset.cd-Date.now()), t= left<=0? "時間到・已記為擱置" : "倒數 "+mmss(left); if(el.textContent!==t){ el.textContent=t; el.classList.toggle("bad",left<=0); if(left<=0) scheduleRender(); } });
@@ -4870,7 +4962,7 @@ function tick(){
     checkStories();
     checkCoach();
   }
-  if(S.view==="live"){ { const ih=liveOverlayHTML(), el=$('[data-live="lvintro"]'); upd('[data-live="lvintro"]', ih); if(el){ el.classList.toggle("on", !!ih); el.classList.toggle("host", !!ih && flowStep()?.who==="host"); { const f=$('.lv-pos-flow'), tb=$('.lv-titlebox'), rr=$('.lv-right'), lv1=$('.liveview'); if(f&&tb&&rr&&lv1){ const L=lv1.getBoundingClientRect(), a=tb.getBoundingClientRect().right-L.left+16, b=L.right-rr.getBoundingClientRect().left+16; f.style.left=a+"px"; f.style.right=b+"px"; f.style.transform="none"; f.style.maxWidth="none"; } } setTimeout(()=>{ const a=$('.lv-anbo'), c=$('.lv-intro.on.host .intro'), lv0=$('.liveview'); if(a&&c&&lv0){ const r=c.getBoundingClientRect(), L=lv0.getBoundingClientRect(), ah=a.getBoundingClientRect().height||120; a.style.left=(r.right-L.left-ah*0.95)+"px"; a.style.top=(r.bottom-L.top-ah*0.08)+"px"; } },60); } const w=$('.lv-intro .lvwrap'), lv=$('.liveview'); if(w && lv){ w.style.zoom=1; const z=Math.min(lv.clientWidth*0.92/Math.max(1,w.scrollWidth), lv.clientHeight*0.9/Math.max(1,w.scrollHeight)); w.style.zoom=z.toFixed(3); } }   // 大框以 1920×1080 為基準等比例縮放
+  if(S.view==="live"){ boCheck(); { const ih=liveOverlayHTML(), el=$('[data-live="lvintro"]'); upd('[data-live="lvintro"]', ih); if(el){ el.classList.toggle("on", !!ih); el.classList.toggle("host", !!ih && flowStep()?.who==="host"); { const f=$('.lv-pos-flow'), tb=$('.lv-titlebox'), rr=$('.lv-right'), lv1=$('.liveview'); if(f&&tb&&rr&&lv1){ const L=lv1.getBoundingClientRect(), a=tb.getBoundingClientRect().right-L.left+16, b=L.right-rr.getBoundingClientRect().left+16; f.style.left=a+"px"; f.style.right=b+"px"; f.style.transform="none"; f.style.maxWidth="none"; } } setTimeout(()=>{ const a=$('.lv-anbo'), c=$('.lv-intro.on.host .intro'), lv0=$('.liveview'); if(a&&c&&lv0){ const r=c.getBoundingClientRect(), L=lv0.getBoundingClientRect(), ah=a.getBoundingClientRect().height||120; a.style.left=(r.right-L.left-ah*0.95)+"px"; a.style.top=(r.bottom-L.top-ah*0.08)+"px"; } },60); } const w=$('.lv-intro .lvwrap'), lv=$('.liveview'); if(w && lv){ w.style.zoom=1; const z=Math.min(lv.clientWidth*0.92/Math.max(1,w.scrollWidth), lv.clientHeight*0.9/Math.max(1,w.scrollHeight)); w.style.zoom=z.toFixed(3); } }   // 大框以 1920×1080 為基準等比例縮放
     updScene(); upd('[data-live="lvflow"]', lvFlowHTML()); upd('[data-live="lvgoal"]', lvGoalHTML());
     upd('[data-live="lvdash"]', liveDashHTML()); upd('[data-live="lvbal"]', D("batt")? balHTML(true, previewOn()? demoPreview() : (rankPreview(false) || undefined)) : ""); { const box=$('[data-live="lvbal"]'), el=box?.firstElementChild; if(el){ el.style.zoom=1; const z=Math.min(1, box.clientHeight/el.scrollHeight, box.clientWidth/el.scrollWidth); el.style.zoom=z>0? z.toFixed(3) : 1; } } upd('[data-live="lvalert"]', liveAlertHTML()); upd('[data-live="lvtl"]', liveTimelineHTML()); { const b=$('.lv-bot'), l=$('.lv-left'), v=$('.liveview'); if(b&&l&&v){ const em=!($('[data-live="lvbal"]')?.innerHTML||"").trim(); l.style.display=em?"none":""; b.style.minHeight=""; const fs=parseFloat(getComputedStyle(v).fontSize)||16; l.style.removeProperty("bottom"); const rr=$('.lv-right'); if(rr){ l.style.setProperty("right", Math.max(0, v.getBoundingClientRect().right-rr.getBoundingClientRect().right)+"px", "important"); } } } }
   if(S.view==="console" || S.view==="wall"){ const ids=[...S.needs.filter(n=>n.g==="soc"||n.g==="gov").map(n=>n.id), ...S.supply.map(x=>x.id)]; if(S.cardSeen) ids.filter(i=>!S.cardSeen.has(i)).forEach(i=>{ const n=S.needs.find(x=>x.id===i), x=S.supply.find(y=>y.id===i); if(((n||x).createdAt||0) < PAGE_T0) return; cardToast(n? "need" : "sup", n? `社會組新增需求卡 ${esc(n.no)}` : `技術組新增資源卡 ${esc(x.no)}`, n? `${esc(n.unit||"")}：${esc(n.need||"")}・${esc(cardKindName(n))} ${esc(n.pqty||"")}` : `${esc(x.unit||"")}・${esc(SRC_TYPES[x.kind]?.name||x.otherName||"其他")}・${fmt1(+x.pkwh||0)} 度`); }); S.cardSeen=new Set(ids); }
