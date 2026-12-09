@@ -2668,7 +2668,7 @@ function todo(g){
   if(g==="soc" && ST("soc").modeOpen && !sentQ("soc","1A-1")) out.push({ t:"重新決定營運模式", tab:"dec" });
   qsFor(g).filter(q=>!q.flow && !answered(g,q)).forEach(q=>{ const sc=SCARDS.find(x=>x.qs.includes(q)); if(g==="soc" && sc?.id==="1B") return; out.push({ t:"回答："+q.text, tab: g==="soc"? socCardTab("soc")(sc?.id) : "qa" }); });
   unanswered(g).forEach(a=>out.push({ t:`回答${GROUPS[a.by].name}的提問`, tab:"qa" }));
-  if(clashOpen(g)!=null) out.push({ t:"回答交鋒題", tab:"qa" });
+  if(clashOpen(g)!=null) out.push({ t:"回答交鋒題", tab:"clash" });
   if(g==="gov") gtPending().forEach(x=>out.push({ t:"授權問題："+x.k, tab:"auth" }));
   return out;
 }
@@ -3815,7 +3815,7 @@ const COACH_TXT = {
   sat:"治理組選擇用門市衛星把授權送到店長手上。到「通訊資安」選頻寬分配，按「啟用・傳回災情」，授權立刻送達、電源開始計時。啟用後換回治理組。",
   prop:"技術組指定了更多外部電源。到「技術說明」頁逐一說明：技術判定、適合負載類型、適用電壓、需要哪些額外設備、技術考量及限制、安全條件、法規、規則、需要誰同意，再按「送出提案」。全部送出後換社會組決定需求。",
   auth:"每個電源選 ① 出事誰負責 ② 授權怎麼送到店長手上。送達方式不同，電源可用的時間也不同。全部授權完才輪到社會組。",
-  mode:"上面列出每個外部電源的度數、技術判定、可用時間（技術組提案送出後開始準備）。按「選擇要加開的設備」勾選要開的設備（預設只有自動切換的三項）（可改 kW、新增設備），寫下理由按「送出回答」。",
+  mode:"上面列出每個外部電源的度數、技術判定、可用時間（技術組提案送出後開始準備）。預設只開自動切換的三項；要加開設備再按「選擇要加開的設備」勾選（可改 kW、新增設備），寫下理由按「送出回答」。",
   rank:"今晚所有的需求都在「外部需求」頁。① 用 ↑↓ 排好先後（也可以先選原則讓系統排）② 在最下面選「開放到第幾順位」③ 按「結算」看供需結果與分數 ④ 通過後按「送出」。排序或開放範圍改過要重新結算。",
 };
 const qTitle = q => { const sc=SCARDS.find(x=>x.qs.includes(q)); return sc? sc.title : ""; };
@@ -3832,7 +3832,7 @@ function coachList(g){
   if(g==="gov" && S.ctl.seg>=3) add({ low:true, id:"g-talk", title:"成果發表：說明授權與責任", text:"到「授權討論」頁看討論題：這過程中有沒有授權？出事誰負責？", tab:"auth", target:"" });
   qsFor(g).filter(q=>!q.flow && !answered(g,q) && !(cur?.k==="spare" && cur.target==="q-"+q.id)).forEach(q=>add({ low:true, id:"q-"+q.id, title:"回答"+qTitle(q), text:q.text, tab:"dec", target:"q-"+q.id }));
   unanswered(g).forEach(a=>add({ low:true, id:"ask-"+a.id, title:`${GROUPS[a.by].name}問你們`, text:a.q, tab:"qa", target:"ask-"+a.id }));
-  { const ci=clashOpen(g); if(ci!=null) add({ low:true, id:"clash-"+ci, title:"交鋒題：請回答", text:CLASHES[ci], tab:"qa", target:"clash-"+ci }); }
+  { const ci=clashOpen(g); if(ci!=null) add({ low:true, id:"clash-"+ci, title:"交鋒題：請回答", text:CLASHES[ci], tab:"clash", target:"clash-"+ci }); }
   return out.sort((a,b)=>(a.low?1:0)-(b.low?1:0));
 }
 function hostSteps(){
@@ -4512,7 +4512,7 @@ const clashParse = q => { const [dir,...rest]=q.split("："), [a,b]=dir.split(/\
 function clashTab(g){   // Karen 1210（22）：每組都能填每一題交鋒題，標示主答組
   const op=isOp(g), ans=ST(g).clashAns||{};
   return `<div class="panel stack"><div class="eyebrow">交鋒題・每一組都可以寫，主答組請一定要寫</div>${CLASHES.map((q,i)=>{ const c=clashParse(q), main=c.to===g, a=ans[i];
-    return `<div class="clq ${main?"main":""}"><div class="row between"><span><b>${i+1}.</b> <span style="color:${GROUPS[c.from]?.color}">${esc(GROUPS[c.from]?.name||"")}</span> → <span style="color:${GROUPS[c.to]?.color}">${esc(GROUPS[c.to]?.name||"")}</span></span>${main? `<span class="pill warn">你們是主答</span>` : `<span class="pill">可補充</span>`}</div>
+    return `<div class="clq ${main?"main":""}" data-coach="clash-${i}"><div class="row between"><span><b>${i+1}.</b> <span style="color:${GROUPS[c.from]?.color}">${esc(GROUPS[c.from]?.name||"")}</span> → <span style="color:${GROUPS[c.to]?.color}">${esc(GROUPS[c.to]?.name||"")}</span></span>${main? `<span class="pill warn">你們是主答</span>` : `<span class="pill">可補充</span>`}</div>
       <div class="clq-q">${esc(c.q)}</div>
       <textarea data-input="clashans" data-i="${i}" rows="2" placeholder="${main? "主答：寫下你們的回答或「做不到，卡在哪裡」" : "補充：你們組的看法"}"${op?"":" readonly"}>${esc(S.draft["clash"+i] ?? a?.text ?? "")}</textarea>
       <div class="row"><button class="${main?"primary":""} small" data-act="clashsave" data-i="${i}"${opDis(g)}>${a? "更新" : "送出"}</button>${a? `<span class="small ok">✓ 已送出 ${hm(a.at)}</span>` : ""}</div></div>`; }).join("")}</div>`;
@@ -4562,7 +4562,7 @@ function checkInbox(g){
   if(!g || !GROUPS[g] || !isOp(g)) return;
   let ch=false;
   unanswered(g).forEach(a=>{ const k="inb-"+a.id; if(!S.seen.has(k)){ S.seen.add(k); ch=true; turnToast(`<span class="small">${GROUPS[a.by].name}問你們</span><div>${esc(a.q)}</div><div class="small">到「問與答」回答</div>`); } });
-  const ci=clashOpen(g); if(ci!=null && !S.seen.has("cl-"+ci)){ S.seen.add("cl-"+ci); ch=true; turnToast(`<span class="small">交鋒題</span><div>${esc(CLASHES[ci])}</div><div class="small">到「問與答」回答</div>`); }
+  const ci=clashOpen(g); if(ci!=null && !S.seen.has("cl-"+ci)){ S.seen.add("cl-"+ci); ch=true; turnToast(`<span class="small">交鋒題</span><div>${esc(CLASHES[ci])}</div><div class="small">到「交鋒題」頁回答</div>`); }
   if(ch) ls.set("oasis3-seen-"+S.rid, JSON.stringify([...S.seen]));
 }
 function flowTab(){ return `<div class="panel">${pipeTable(false)}</div>`; }
@@ -4618,9 +4618,9 @@ function question(g,q){
   if(q.rankQ) return `<div class="q" data-coach="q-${q.id}"><b>${esc(q.text)}</b>${a.choice?`<div class="small ok">✓ 已選 ${esc(a.choice)}・${esc(q.opts.find(o=>o[0]===a.choice)?.[1]||"")}</div>`:""}<div class="row"><button data-act="tab" data-tab="need">到「外部需求」頁排序並送出</button></div></div>`;
   const lk=qLock(g,q), dd = lk? dis(true,lk) : opDis(g);
   return `<div class="q ${myTurn(g)&&!lk&&(q.flow||q.card)&&!a.sent?"turnq":""}" data-coach="q-${q.id}">${q.role? `<span class="qrole">${esc(q.role)}</span>` : ""}${q.quick && a.sent==null? `<span class="qcd ${quickLeft(q)<=0?"bad":""}" data-cd="${(S.ctl?.cards?.[q.id.slice(0,2)]?.ts||Date.now())+QUICK_MS}">${quickLeft(q)<=0? "時間到・已記為擱置" : "倒數 "+mmss(quickLeft(q))}</span>` : ""}<b>${esc(q.text)}</b>${q.id==="1D-1"? d1Box() : ""}
-    ${q.equipPick? `<div class="eqpick"><div class="eqsum"><b>${a.choice? esc(eqSummary()) : esc(AUTO_TXT)}</b>${a.choice? `<span class="small muted">${EQ_CATS.map(k=>`${k.short} ${+(kcOf(ST(g))[k.c]||0).toFixed(2)} kW`).join("・")}</span>${needExtHTML()}${hvJudgeHTML()}` : `<span class="small muted">按下方按鈕，決定要再加開哪些設備（可改 kW、新增設備）</span>`}</div><button class="${a.choice?"":"primary"}" data-act="eqopen" data-m="mode"${dd}>${a.choice? "修改設備" : "選擇要加開的設備"}</button></div>` : q.opts?`<div class="stack" style="gap:6px">${q.opts.map(([k,t])=>`<button class="opt ${a.choice===k?"sel":""}" data-act="choose" data-q="${q.id}" data-v="${k}"${dd}><b>${k}</b><span>${esc(t)}</span></button>`).join("")}</div>`:""}
+    ${q.equipPick? `<div class="eqpick"><div class="eqsum"><b>${a.choice? esc(eqSummary()) : esc(AUTO_TXT)}</b>${a.choice? `<span class="small muted">${EQ_CATS.map(k=>`${k.short} ${+(kcOf(ST(g))[k.c]||0).toFixed(2)} kW`).join("・")}</span>${needExtHTML()}${hvJudgeHTML()}` : `<span class="small muted">按下方按鈕，決定要再加開哪些設備（可改 kW、新增設備）</span>`}</div><button data-act="eqopen" data-m="mode"${dd}>${a.choice? "修改設備" : "選擇要加開的設備"}</button></div>` : q.opts?`<div class="stack" style="gap:6px">${q.opts.map(([k,t])=>`<button class="opt ${a.choice===k?"sel":""}" data-act="choose" data-q="${q.id}" data-v="${k}"${dd}><b>${k}</b><span>${esc(t)}</span></button>`).join("")}</div>`:""}
     <textarea id="ans-${q.id}" data-input="answer" data-q="${q.id}" placeholder="理由與依據（按 Enter 送出，Shift＋Enter 換行）"${isOp(g)&&!lk?"":" readonly"}>${esc(a.text||"")}</textarea>
-    <div class="row"><button class="primary" data-act="sendans" data-q="${q.id}"${lk?dis(true,lk):(q.opts&&!a.choice)?dis(true,q.equipPick?"先選擇要開的設備":"先選一個"):opDis(g)}>${a.sent!=null?"更新回答":"送出回答"}</button>${a.sent!=null?`<span class="small ok">✓ 已送出 ${hm(a.sent)}</span>`:a.text||a.choice?`<span class="small warn">尚未送出</span>`:""}</div></div>`;
+    <div class="row"><button class="primary" data-act="sendans" data-q="${q.id}"${lk?dis(true,lk):(q.opts&&!a.choice&&!q.equipPick)?dis(true,"先選一個"):opDis(g)}>${a.sent!=null?"更新回答":"送出回答"}</button>${a.sent!=null?`<span class="small ok">✓ 已送出 ${hm(a.sent)}</span>`:a.text||a.choice?`<span class="small warn">尚未送出</span>`:""}</div></div>`;
 }
 /* ============================================================
    表 8-3：每一列依「需求 → 電源 → 準不準時 → 可服務 → 可撐時數 → 前提 → 綜合」推出來
@@ -5477,7 +5477,8 @@ document.addEventListener("click", async ev=>{
       if(q.applyTiers && v && v!=="C"){ writeStore({ tiers: v==="A"? {1:true,2:true,3:false} : {1:true,2:false,3:false} }); toast(v==="A"?"一級＋二級":"只開一級"); }
       if(q.link && v){ saveSt("tech",{ linkOffAt: v==="A" ? (linkOffAt() ?? T) : null }); }
       render(); break; }
-    case "sendans": { const g=myG(), el=$(`#ans-${d.q}`), q=SCARDS.flatMap(s=>s.qs).find(x=>x.id===d.q); if(q && qLock(g,q)){ toast(qLock(g,q)); break; } if(q?.opts && !ST(g).answers?.[d.q]?.choice){ toast(q.equipPick? "先選擇要開的設備" : "先選一個"); break; } if(saveAnswer(g,d.q,{ text:el?el.value:"", sent:T })){ if(d.q==="1A-1" && ST(g).modeOpen) saveSt(g,{ modeOpen:null }); } if(true) toast(q?.flow? "已送出，換下一組" : "已送出回答"); render(); break; }
+    case "sendans": { const g=myG(), el=$(`#ans-${d.q}`), q=SCARDS.flatMap(s=>s.qs).find(x=>x.id===d.q); if(q && qLock(g,q)){ toast(qLock(g,q)); break; } if(q?.equipPick && !ST(g).answers?.[d.q]?.choice){ writeStore({ eq:eqItems() }); saveAnswer(g,d.q,{ choice:"設備" }); }   // Karen 1210：預設設備可直接送出
+      else if(q?.opts && !ST(g).answers?.[d.q]?.choice){ toast("先選一個"); break; } if(saveAnswer(g,d.q,{ text:el?el.value:"", sent:T })){ if(d.q==="1A-1" && ST(g).modeOpen) saveSt(g,{ modeOpen:null }); } if(true) toast(q?.flow? "已送出，換下一組" : "已送出回答"); render(); break; }
     case "tag": { const g=myG(); saveAnswer(g,d.q,{ tags:toggleIn(ST(g).answers?.[d.q]?.tags,d.v) }); render(); break; }
     case "needresult": break;
     case "editcard": { const isTech=S.supply.some(x=>x.id===d.id); S.edit={ kind:isTech?"supply":"need", id:d.id }; S.cardDirty=false; render(); setTimeout(()=>{ const f=$(`form[data-form="${isTech?"supply":"need"}"]`); if(f) scrollToEl(f); },50); break; }
