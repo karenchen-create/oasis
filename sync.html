@@ -2041,6 +2041,7 @@ table.resord td{vertical-align:middle}
 .liveview .lv-left .ld-row>*{white-space:normal;overflow-wrap:anywhere}
 .liveview .lv-left .ld-row>.ld-k{white-space:nowrap;overflow-wrap:normal}
 .liveview .lv-left .ld-row.ld-mode{grid-column:1/-1}
+.dmeqbtn{padding:2px 10px !important;font-size:12px !important;min-height:0 !important}
 </style>
 </head>
 <body>
@@ -4104,13 +4105,19 @@ const previewOn = () => !!S.ctl && S.ctl.seg>=0 && !!D("batt") && (demoState().o
 const demoDone = () => ST("tech").demoDone!=null;
 const demoActive = () => !!S.ctl && S.ctl.seg===1 && flowStep()?.k==="plan";
 function demoState(){ const d=ST("tech").demo||{}; return { load:d.load||"1", src:d.src||[], on:!!d.on }; }
+const DEMO_CATS = { "123":[1,2,3,4,5], "12":[1,2,3], "1":[1,2] };   // Karen 1210：三個試算情境各開哪些類別
+function dmEqDlgHTML(){ const L=DEMO_LOADS.find(x=>x.k===S.dmEq); if(!L) return "";
+  const cs=DEMO_CATS[L.k]||[], it=EQ_DEF.map(x=>({ ...x, on:cs.includes(x.c) })), kc=eqKC(it);
+  const cats=EQ_CATS.map(k=>`<div class="eqcat"><div class="eqcat-h"><b>${["一","二","三","四","五"][k.c-1]}、${esc(k.name)}</b><span class="eqcat-r"><span class="small">小計 <b>${+kc[k.c].toFixed(2)}</b> kW</span></span></div><div class="eqrows">${it.filter(x=>x.c===k.c).map(x=>`<label class="eqrow ${x.on?"on":""}"><input type="checkbox" disabled ${x.on?"checked":""}><span class="eqn">${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}</span><span class="eqf">${x.kw}</span><span class="eqf">×${x.qty}</span><b class="eqtot">${+(x.kw*x.qty).toFixed(2)} kW</b></label>`).join("")}</div></div>`).join("");
+  return `<div class="linksov" role="dialog" aria-label="試算情境的用電內容"><div class="linksbox eqbox"><div class="row between"><div><div class="eyebrow">技術組試算情境：${esc(L.name)}</div><h2 style="font-size:20px;margin:2px 0">超商門市設備清單</h2><div class="small muted">勾選＝這個情境會開的設備。只能看，不能改。</div></div><button data-act="dmeqclose">關閉 ✕</button></div><div class="eqmain"><div class="eqgrid">${cats}</div></div><div class="eqfoot"><div>合計 <b class="eqbig">${L.kw}</b> kW</div></div></div></div>`;
+}
 function demoHTML(interactive){
   const T=simNow(), R=D("batt")? run() : null, d=demoState();
   const rem = R? Math.max(0, R.cap + UPS_KWH - R.usedNow) : (S.ctl?.cap||BATT_SET)+UPS_KWH;
   const PS=planSrc(), add=PS.filter(x=>d.src.includes(x.k) && x.kwh!=null), ext=add.reduce((a,x)=>a+x.kwh,0);
   const until = (e,kw) => { const m=T+e/kw*60; return m>=SUNRISE? "23:30 以後" : hm(m); };
   const rows = DEMO_LOADS.map(L=>{ const sel=L.k===d.load, h=rem/L.kw; const pct=Math.round(Math.min(100,(T+h*60)/SUNRISE*100));
-    return `<div class="dm-row ${sel?"sel":""}" ${interactive?`data-act="demo" data-k="load" data-v="${L.k}" role="button"`:""}><div class="row between"><b>${L.name}</b><span class="num">${L.kw} kW</span></div>
+    return `<div class="dm-row ${sel?"sel":""}" ${interactive?`data-act="demo" data-k="load" data-v="${L.k}" role="button"`:""}><div class="row between"><b>${L.name}</b><span class="row" style="gap:8px;flex-wrap:nowrap"><button class="small dmeqbtn" data-act="dmeq" data-v="${L.k}">用電內容 ›</button><span class="num">${L.kw} kW</span></span></div>
       <div class="dm-bar"><i style="width:${pct}%"></i></div><div class="small">UPS＋門市儲能 ${fmt1(rem)} 度 ÷ ${L.kw} kW ≈ <b>${fmt1(h)} 小時</b>・<span class="${T+h*60>=SUNRISE?"ok":"bad"}">${until(rem,L.kw)} 電量耗盡</span></div></div>`; }).join("");
   const L=DEMO_LOADS.find(x=>x.k===d.load);
   const srcRows = PS.map(x=>{ const on=d.src.includes(x.k), ok=x.kwh!=null;
@@ -4196,7 +4203,7 @@ function viewPlay(){
     <div data-live="end"></div>
     <div class="tabs n${tabs.length}" style="--tn:${tabs.length}" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${S.tab===k}" class="${S.tab===k?"on":""}" data-act="tab" data-tab="${k}">${l}</button>`).join("")}</div>
     ${body}
-    ${addModal(g)}${g==="soc"? eqDlgHTML() : ""}${g==="tech"? pickDlgHTML()+(S.prepView? `<div class="linksov" role="dialog" aria-label="技術準備清單"><div class="linksbox" style="max-width:1100px"><div class="row between"><h2 style="font-size:20px">技術準備清單</h2><button data-act="prepview">關閉</button></div>${techList()}</div></div>` : "") : ""}${psViewHTML()}</div>`;
+    ${addModal(g)}${g==="soc"? eqDlgHTML() : ""}${g==="tech"? dmEqDlgHTML()+pickDlgHTML()+(S.prepView? `<div class="linksov" role="dialog" aria-label="技術準備清單"><div class="linksbox" style="max-width:1100px"><div class="row between"><h2 style="font-size:20px">技術準備清單</h2><button data-act="prepview">關閉</button></div>${techList()}</div></div>` : "") : ""}${psViewHTML()}</div>`;
 }
 const opNext = g => "　"+(S.ops[g]&&!isOp(g)? "已有裝置參與，只能觀看 →" : g==="soc"?"先填需求卡 →":g==="tech"?"先填資源卡 →":"直接進遊戲 →");
 const opName = g => S.ops[g]? (S.ops[g].name? esc(S.ops[g].name) : "已加入") : "尚未指定";
@@ -5489,7 +5496,7 @@ setInterval(()=>{ if(!S.ctl || !S.view) return; const T=simNow(); document.query
    ============================================================ */
 let toastTimer;
 function toast(t){ let el=$(".toast"); if(!el){ el=document.createElement("div"); el.className="toast"; el.setAttribute("role","status"); document.body.appendChild(el); } el.textContent=t; el.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.hidden=true,3000); }
-const LOCAL=new Set(["moderedook","r1dd","walltab","prepview","scorehelp","psview","psclose","fullscreen","gtedit","gtcancel","pre83edit","rankp","rankmv","cardview","tools","addcard","entergame","ndopen","srctab","rankk","rankpart","askto","asksrc","asktag","askfor","rdraft","adraft","resumeg","nopop","coachgo","tab","drawer","cigroup","canceledit","leave","draft","pdraft","ldraft","switchg"]);
+const LOCAL=new Set(["dmeq","dmeqclose","moderedook","r1dd","walltab","prepview","scorehelp","psview","psclose","fullscreen","gtedit","gtcancel","pre83edit","rankp","rankmv","cardview","tools","addcard","entergame","ndopen","srctab","rankk","rankpart","askto","asksrc","asktag","askfor","rdraft","adraft","resumeg","nopop","coachgo","tab","drawer","cigroup","canceledit","leave","draft","pdraft","ldraft","switchg"]);
 const toggleIn=(arr,v)=>{ const s=new Set(arr||[]); s.has(v)?s.delete(v):s.add(v); return [...s]; };
 document.addEventListener("click", async ev=>{
   const b=ev.target.closest("[data-act]"); if(!b) return;
@@ -5640,6 +5647,8 @@ document.addEventListener("click", async ev=>{
     case "eqopen": { if(!isOp("soc")) break; S.eqDlg={ mode:d.m||"mode", need:d.id||null }; S.draft.eq=JSON.parse(JSON.stringify(eqItems())); S.draft.eqWhy=""; S.draft.eqNeed=null; render(); break; }
     case "eqneedtog": { const nd=needDecs(); S.draft.eqNeed=S.draft.eqNeed||{}; const cur= d.id in S.draft.eqNeed? S.draft.eqNeed[d.id] : !nd[d.id]?.off; S.draft.eqNeed[d.id]=!cur; eqRender(); break; }
     case "eqclose": S.eqDlg=null; S.draft.eq=null; render(); break;
+    case "dmeq": ev.stopPropagation(); S.dmEq=d.v; render(); break;
+    case "dmeqclose": S.dmEq=null; render(); break;
     case "eqtog": { const x=(S.draft.eq||[]).find(y=>y.id===d.id); if(x){ x.on=!x.on; } eqRender(); break; }
     case "eqall": { const c=+d.c, list=(S.draft.eq||[]).filter(y=>y.c===c), any=list.some(y=>y.on); list.forEach(y=>y.on=!any); eqRender(); break; }
     case "eqadd": { const c=+d.c, nm=($(`[data-input="eqnew"][data-c="${c}"]`)?.value||"").trim(), kw=+($(`[data-input="eqnewkw"][data-c="${c}"]`)?.value||0), qty=+($(`[data-input="eqnewqty"][data-c="${c}"]`)?.value||1);
