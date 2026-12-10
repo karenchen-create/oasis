@@ -2444,7 +2444,7 @@ function hostAssignBtn(t,c){   // v166：主持人指定使用某張卡
   const why = (c0.seg??0)<1? "狀況卡 1-A 後才能指定" : "";
   return `<button class="small primary" data-act="assignsup" data-id="${c.id}"${why? dis(true,why) : ""}>指定使用</button>`; }
 function doNeedOne(){   // 新版：一次抽一張需求卡
-  if(S.rolling) return; if(S.ctl.needDraw?.end){ toast("已停止抽需求卡"); return; } if(needPending()){ toast("先等社會組決定上一張需求"); return; }
+  if(S.rolling) return; if(S.ctl.needDraw?.end){ toast("已停止抽需求卡"); return; } if(needPending()){ toast("先等社會組決定上一張需求"); return; } if(needFixPending()){ toast("先等社會組處理接不住的需求"); return; }
   const pool=poolLeft("need"); if(!pool.length){ toast("需求池沒有卡了"); return; }
   const rnd=()=>{ try{ const u=new Uint32Array(1); crypto.getRandomValues(u); return u[0]/4294967296; }catch(e){ return Math.random(); } };
   const first=!(S.ctl.needDraw?.ids||[]).length? pool.find(x=>x.first) : null;   // Karen 1210：第一張固定本店冷凍櫃，第二張起隨機
@@ -2579,9 +2579,10 @@ const isOut = () => !!S.ctl && (S.ctl.seg>=1 || !!S.ctl.outage || !!S.ctl.read)
 /* Karen 1209：按「發出狀況卡 1-A：全市停電」後，現場實況先維持有電 4 秒，再播約 10 秒停電動畫，之後才變暗、跳出停電卡 */
 const BO_DELAY=4000, BO_MS=10600;
 const boHold = () => { const o=S.ctl?.outage; return !!o && S.ctl.seg===0 && !S.ctl.read && Date.now()-(o.ts||0) < BO_DELAY+BO_MS; };;   // 發出狀況卡 1-A 才停電（宣讀情境在停電之後）
-const FLOW_ORDER = { 0:["outage","read","unmod","cerh"], 1:["batt","res","demo","ev","plan","mode","to1b"], get 2(){ return needOne()? ["needs","needsrc","needdec","more","pick","prop","toend"] : ["needs","more","pick","prop","rank","toend"]; }, 3:["wall"] };
-const FLOW_LABEL = { res:["host","看資源：既有資源＋可引進的新資源"], needsrc:["tech","判定供電來源"], outage:["host","發出狀況卡 1-A：全市停電"], c1C:["host","發出狀況卡 1-C（19:00 快卡）"], c1D:["host","發出狀況卡 1-D（19:30）"], c1E:["host","發出狀況卡 1-E（20:30）"], cq:["soc","回答狀況卡"], unmod:["host","未經改造的門市：最多撐 30 分鐘"], cerh:["host","揭曉：CERH 改造門市，進入狀況卡 1-A"], spare:["host","備用卡"], attack:["host","抽「網攻」"], read:["host","宣讀情境"], batt:["host","抽「儲能電量」"], start:["host","發出狀況卡 1-A"], auth1:["gov","回答：店長有權自己決定嗎？"], demo:["tech","技術說明：店前電動車、門口換電站、移動式儲能"], plan:["tech","電源方案：能撐到幾點"], more:["soc","決定要不要請技術組找更多外部電源"], pick:["tech","指定外部電源"], supdraw:["host","指定外部電源"], combo:["host","抽資源卡（至少 2 張）"], ev:["host","抽三種既有資源的電量（一次抽完）"], swap:["host","抽「門口換電站」電量"], mob:["host","抽「移動式儲能」電量"], prop:["tech","技術說明：新的外部電源"], sat:["tech","啟用門市衛星"], auth:["gov","授權外部電源"], mode:["soc","決定營運模式"], to1b:["host","發出狀況卡 1-B（18:30）"], needs:["host","抽需求卡"], needdec:["soc","決定接不接受這項需求"], rank:["soc","需求排序"], toend:["host","第一階段成果展示（23:30）"], wall:["host","成果展示（在成果牆）"] };
+const FLOW_ORDER = { 0:["outage","read","unmod","cerh"], 1:["batt","res","demo","ev","plan","mode","to1b"], get 2(){ return needOne()? ["needs","needsrc","needdec","needfix","more","pick","prop","toend"] : ["needs","more","pick","prop","rank","toend"]; }, 3:["wall"] };
+const FLOW_LABEL = { res:["host","看資源：既有資源＋可引進的新資源"], needsrc:["tech","判定供電來源"], outage:["host","發出狀況卡 1-A：全市停電"], c1C:["host","發出狀況卡 1-C（19:00 快卡）"], c1D:["host","發出狀況卡 1-D（19:30）"], c1E:["host","發出狀況卡 1-E（20:30）"], cq:["soc","回答狀況卡"], unmod:["host","未經改造的門市：最多撐 30 分鐘"], cerh:["host","揭曉：CERH 改造門市，進入狀況卡 1-A"], spare:["host","備用卡"], attack:["host","抽「網攻」"], read:["host","宣讀情境"], batt:["host","抽「儲能電量」"], start:["host","發出狀況卡 1-A"], auth1:["gov","回答：店長有權自己決定嗎？"], demo:["tech","技術說明：店前電動車、門口換電站、移動式儲能"], plan:["tech","電源方案：能撐到幾點"], more:["soc","決定要不要請技術組找更多外部電源"], pick:["tech","指定外部電源"], supdraw:["host","指定外部電源"], combo:["host","抽資源卡（至少 2 張）"], ev:["host","抽三種既有資源的電量（一次抽完）"], swap:["host","抽「門口換電站」電量"], mob:["host","抽「移動式儲能」電量"], prop:["tech","技術說明：新的外部電源"], sat:["tech","啟用門市衛星"], auth:["gov","授權外部電源"], mode:["soc","決定營運模式"], to1b:["host","發出狀況卡 1-B（18:30）"], needs:["host","抽需求卡"], needdec:["soc","決定接不接受這項需求"], needfix:["soc","處理接不住的需求（先處理或暫不處理）"], rank:["soc","需求排序"], toend:["host","第一階段成果展示（23:30）"], wall:["host","成果展示（在成果牆）"] };
 const SAY = {
+  needfix:"剛接受的需求接不住，門市撐不到 23:30。請社會組先處理：關掉部分設備、請技術組找外部電源，或選「暫不處理」。處理完才抽下一張。",
   res:"先看看門市有哪些資源：既有資源是 UPS、門市儲能、店前電動車、Gogoro 換電站、移動式儲能；燃料電池、電動公車是可以再引進的新資源。",
   c1C:"19:00 快卡（店長倒數 3 分鐘，不做技術示範）：冷凍冷藏櫃是 380V 三相，單相儲能帶不動；隔壁店長想寄放冰淇淋，門口民眾等著冷藏胰島素。發卡後時間跳到 19:00 並暫停，店長送出後繼續。",
   c1D:"19:30「最後一盞燈」：製氧機、正壓呼吸器、診所疫苗。先請技術組依題目列出的電量與設備，示範能撥多少電、移動式儲能何時到，再請社會組說明排序。發卡後時間跳到 19:30 並暫停，兩組送出後繼續。",
@@ -2641,6 +2642,7 @@ function flowStep(){
     const pd=needPending(); if(pd && !needJudge(pd.id)) return mk("needsrc",`判定供電來源：${pd.title}`,{ tab:"need", target:"need-"+pd.id, id:pd.id }); if(pd) return mk("needdec",`決定接不接受：${pd.title}`,{ tab:"need", target:"need-"+pd.id, id:pd.id });
     if(socReqs().length){ if(openReq()) return mk("pick",null,{ tab:"demo", target:"pick" });
       const tp=allSources().filter(d=>{ const pp=pipe(d.id); return !pp.p || pp.ret; }); if(tp.length) return mk("prop",`技術說明：${tp.map(d=>d.name).join("、")}`,{ tab:"demo", target:"src-"+tp[0].id, ids:tp.map(d=>d.id) }); }
+    { const nf=needFixPending(); if(nf) return mk("needfix",`處理接不住的需求：${nf.title}`,{ tab:"need", target:"need-"+nf.id, id:nf.id }); }
     if(!c.needDraw?.end) return mk("needs", c.needDraw? `抽下一張需求卡，或按「下一步：停止抽需求卡」（已抽 ${needList().length} 張）` : "抽第一張需求卡");
     if(!moreDecided()) return mk("more",null,{ tab:"need", target:"more" });
     if(openReq()) return mk("pick",null,{ tab:"demo", target:"pick" });
@@ -2673,6 +2675,9 @@ const needDecs = () => { const d={ ...(ST("soc").needDec||{}) }; Object.entries(
 const njSrcName = j => !j? "" : [].concat(j.src||[]).map(id=> id==="store"? "門市儲能" : (allSources().find(x=>x.id===id)?.name||"外部電源")).join("、");   // Karen 1210：可複選
 const needAccepted = () => { const d=needDecs(); return needList().filter(n=>d[n.id]?.v==="accept").sort((a,b)=>(d[a.id].ts||0)-(d[b.id].ts||0)); };
 const needPending = () => needList().find(n=>!needDecs()[n.id]) || null;
+/* Karen 1210：接受後撐不到 23:30（有接受的需求接不住），社會組要先處理或選「暫不處理」，主持人才能再抽 */
+const needFixPending = () => { if(!S.ctl || S.ctl.seg!==2 || !needOne() || !D("batt")) return null; const R=run(), nd=needDecs();
+  const u=(R.unmet||[]).find(x=>{ const d=nd[x.id]; return d?.v==="accept" && d.by!=="tech" && !d.off && !d.hold; }); return u? needList().find(n=>n.id===u.id)||null : null; };
 const needOrderIds = () => needOne()? [ ...needAccepted().map(n=>n.id), ...needList().filter(n=>needDecs()[n.id]?.v==="reject").map(n=>n.id) ] : (ST("soc").rank?.order||[]);
 const NEED_KW = { freezer3:["冷凍"], phones:["手機","充電","插座"], oxygen:["製氧","醫療","維生","插座"], cpap:["呼吸","醫療","維生","插座"], insulin:["胰島素","冷藏","冰箱","藥"], fridge:["疫苗","冷藏","冰箱","插座"], freezer:["冷凍","冰淇淋"] };
 function needSrcs(n){   // 技術組認可（可行／有條件可行）且「適合負載類型」寫到這類需求的外部電源；Karen 1210：冷凍櫃另需「適用電壓」選 380V 三相
@@ -2846,6 +2851,8 @@ function undoTarget(){   // 主持人「上一步」：找出最近完成的一�
     if(needOne()){ const nd=c.needDraw;
       { const u=cardUndo("1D")||cardUndo("1C"); if(u) return u; }
       if(nd?.end) return H("取消「停止抽需求卡」",()=>ctlUpdate({ needDraw:{ ...nd, end:null } }));
+      { const hs=needList().filter(n=>needDecs()[n.id]?.hold).sort((a,b)=>(needDecs()[b.id].hold.ts||0)-(needDecs()[a.id].hold.ts||0))[0]; const lastId=(nd?.ids||[]).slice(-1)[0];
+        if(hs && (!lastId || nidOf(lastId)===hs.id || (needDecs()[hs.id].hold.at??0) >= (nd?.ats?.[lastId]??0))) return H(`取消社會組對「${hs.title}」的「暫不處理」`,()=>{ const d={ ...needDecs() }; const x={ ...d[hs.id] }; delete x.hold; d[hs.id]=x; hostSaveSt("soc",{ needDec:d }); }); }
       const last=(nd?.ids||[]).slice(-1)[0];
       if(last){ const nid=nidOf(last); if(needDecs()[nid]) return H(`重開社會組對「${needList().find(n=>n.id===nid)?.title||""}」的決定`,()=>{ const d={ ...needDecs() }; delete d[nid]; hostSaveSt("soc",{ needDec:d }); });
         return H("收回剛抽的需求卡",()=>{ const ids=nd.ids.slice(0,-1), ats={ ...(nd.ats||{}) }; delete ats[last]; ctlUpdate({ needDraw: ids.length? { ...nd, ids, ats, last:ids[ids.length-1], end:null } : null }); }); }
@@ -3320,6 +3327,8 @@ function storeLogEvents(){
     if(add.length||off.length) ev.push({ t:log[i].t, k:tag(log[i].shed? "關掉設備" : "調整設備","#ffd36b"), what: !add.length? "<b>店長扣除營運設備</b>" : "<b>店長調整營運設備</b>", dec:[add.length? "加開 "+add.join("、") : "", off.length? "扣除、不再供應 "+off.join("、") : ""].filter(Boolean).join("；"), why:esc(log[i].why||"—"), res: off.length? `<span class="muted">${hm(log[i].t)} 起不供電</span>` : "—" }); }
   needList().forEach(n=>{ const off=nd[n.id]?.off; if(!off) return; const L=LOADS[n.kind];   // Karen 1210：扣除、不再供應的外部需求也列出
     ev.push({ t:off.at??0, k:tag("關掉設備","#ffd36b"), what:"<b>店長扣除外部需求</b>", dec:`不再供應 ${esc(n.eq||L.name)} ${n.qty} ${esc(L.unit)}（${+(n.qty*L.kw).toFixed(2)} kW）`, why:esc(off.why||"—"), res:`<span class="muted">${hm(off.at??0)} 起不供電</span>` }); });
+  needList().forEach(n=>{ const h=nd[n.id]?.hold; if(!h) return; const L=LOADS[n.kind];   // Karen 1210：接不住時選擇暫不處理
+    ev.push({ t:h.at??0, k:tag("暫不處理","#ffd36b"), what:"<b>接受後撐不到 23:30</b>", dec:`「${esc(n.title||n.eq||L.name)}」暫不處理，繼續抽需求卡`, why:"—", res:`<span class="warn">先不處理</span>` }); });
   (ST("soc").shed||[]).forEach(x=>ev.push({ t:x.at??0, k:tag("關掉設備","#ffd36b"), what:"<b>店長關掉部分負載</b>", dec:`不再供應 ${x.kw} kW`, why:esc(x.why||"—"), res:"—" }));
   return ev.sort((a,b)=>a.t-b.t);
 }
@@ -3979,6 +3988,7 @@ const COACH_TXT = {
   plan:"到「電源方案」頁：用主持人抽到的電量，選用電方案、勾選要接的外部電源，試算能撐到幾點（主螢幕會同步顯示）。講完按「示範完成」，換社會組決定營運模式。",
   more:"需求比門市的電還多。到「外部需求」頁決定：要不要請技術組找更多外部電源？之後在「外部需求」頁也可以隨時再請求。",
   needsrc:"主持人抽出一張需求卡。到「外部需求」頁判定由哪個電源供電；技術上做不到就按「技術不足，駁回」並寫原因。",
+  needfix:"剛接受的需求接不住，門市撐不到 23:30。到「外部需求」頁先處理：關掉部分設備、請技術組找外部電源，或選「暫不處理，繼續」。",
   needdec:"主持人抽出一張需求卡，技術組已判定供電來源。到「外部需求」頁決定接不接受：先接受的先供電，電不夠時後接受的可能接不住。",
   pick:"社會組請你們找更多外部電源。在跳出的視窗勾選要用的外部電源，按「指定並開始技術說明」。",
   sat:"治理組選擇用門市衛星把授權送到店長手上。到「通訊資安」選頻寬分配，按「啟用・傳回災情」，授權立刻送達、電源開始計時。啟用後換回治理組。",
@@ -4350,12 +4360,13 @@ function techNeedTab(){   // Karen 1210（19）：技術組判定每張需求的
 }
 function needExtHTML(){ const acc=needAccepted(), nd=needDecs(); if(!acc.length) return "";   // Karen 1210：外部需求（第六類）狀態顯示在營運模式
   return `<div class="eqext"><b>六、外部需求</b>${acc.map(n=>{ const L=LOADS[n.kind], off=nd[n.id]?.off; return `<span class="${off?"x":""}"><em>${esc(n.eq||L.name)} ${n.qty} ${esc(L.unit)}・${+(n.qty*L.kw).toFixed(2)} kW</em>${off? `（${hm(off.at)} 已關閉${off.why?"："+esc(off.why):""}）` : "（供電中）"}</span>`; }).join("")}</div>`; }
-function needFixHTML(n){ const op=isOp("soc"), sh=ST("soc").shed||[], t1=TIERS.find(t=>t.t===1)?.kw||2, used=sh.reduce((a,x)=>a+x.kw,0), left=Math.max(0,t1-used), rq=ST("soc").modeRedo, mo=ST("soc").modeOpen;
+function needFixHTML(n){ const op=isOp("soc"), hold=needDecs()[n.id]?.hold, myFix=flowStep()?.k==="needfix" && flowStep()?.id===n.id, sh=ST("soc").shed||[], t1=TIERS.find(t=>t.t===1)?.kw||2, used=sh.reduce((a,x)=>a+x.kw,0), left=Math.max(0,t1-used), rq=ST("soc").modeRedo, mo=ST("soc").modeOpen;
   const opts=[0.5,1,1.5].filter(v=>v<=left+1e-9);
-  return `<div class="nc-fix"><b>接不住，怎麼辦？（二選一或並用）</b>
+  return `<div class="nc-fix"><b>接不住，門市撐不到 23:30。請先處理，或選擇暫不處理（可並用）</b>
     <div class="nf-row"><span class="nf-k">① 關掉部分設備</span><span class="small muted">現在 ${esc(eqSummary())}</span><button class="small" data-act="eqopen" data-m="shed" data-id="${n.id}"${opDis("soc")}>選擇要關掉的設備</button></div>
     ${(()=>{ const ls=(ST("soc").log||[]).filter(x=>x.shed); return ls.length||sh.length? `<div class="small muted nf-log">${[...sh.map(x=>`已關 ${x.kw} kW（${hm(x.at)}）：${esc(x.why)}`), ...ls.map(x=>`${hm(x.t)} ${esc(x.adj||"已調整為 "+eqSummary(x.eq))}・理由：${esc(x.why)}`)].join("；")}</div>` : ""; })()}
     <div class="nf-row"><span class="nf-k">② 請技術組找外部電源</span><button class="small" data-act="moresrc"${openReq()? dis(true,"技術組正在指定外部電源") : !poolLeft("sup").length? dis(true,"供給池已沒有外部電源") : opDis("soc")}>${openReq()? "⏳ 已請求" : "請技術組找"}</button></div>
+    <div class="nf-row"><span class="nf-k">③ 暫不處理</span><span class="small muted">${hold? `${hm(hold.at)} 已選暫不處理，之後仍可用 ①② 處理` : "先繼續抽需求卡，之後可以再回來處理（會記在成果牆）"}</span>${hold? "" : `<button class="small" data-act="needhold" data-id="${n.id}"${myFix? opDis("soc") : dis(true,"輪到社會組處理時才能按")}>暫不處理，繼續</button>`}</div>
     </div>`; }
 function needOneTab(ab=""){
   const needs=needList(), dec=needDecs(), pd=needPending(), my=isOp("soc") && flowStep()?.k==="needdec", R=run(), hrs=(SUNRISE-T1B)/60;
@@ -4364,7 +4375,7 @@ function needOneTab(ab=""){
   const acc=needAccepted(), rank=id=>acc.findIndex(n=>n.id===id)+1;
   const card=n=>{ const L=LOADS[n.kind], kw=n.qty*L.kw, dv=dec[n.id]?.v, sv=Math.min(n.qty,R.served?.[n.id]||0), dl=n.urg!=null? catchUp(n).dl : null;
     const off=dec[n.id]?.off, st = !dv? `<span class="pill warn">待決定</span>` : dv==="accept"? `<span class="pill ok">接受</span>` : dec[n.id]?.by==="tech"? `<span class="pill">技術組駁回</span>` : `<span class="pill">不接受</span>`;
-    const res = dv==="accept" && off? "" : dv==="accept"? `<div class="nc-res ${sv>=n.qty?"ok":sv>0?"warn":"bad"}">${sv>=n.qty?"✓ 接得住":sv>0?`只接得住 ${sv}／${n.qty}`:`✗ 若供電給它，門市只撐到 ${tillIf({ ...(R.served||{}), [n.id]:n.qty })}（目標 23:30）`}</div>${sv<n.qty && R.unmet[0]?.id===n.id? needFixHTML(n) : ""}` : "";
+    const res = dv==="accept" && off? "" : dv==="accept"? `<div class="nc-res ${sv>=n.qty?"ok":sv>0?"warn":"bad"}">${sv>=n.qty?"✓ 接得住":sv>0?`只接得住 ${sv}／${n.qty}`:`✗ 若供電給它，門市只撐到 ${tillIf({ ...(R.served||{}), [n.id]:n.qty })}（目標 23:30）`}</div>${sv<n.qty && (n.id===needFixPending()?.id || dec[n.id]?.hold)? needFixHTML(n) : ""}` : "";
     return `<div class="ncard ${dv?"nc-"+dv:"nc-pend"} ${n.id===pd?.id?"nc-now":""}" data-coach="need-${n.id}">
       <div class="row between"><span class="small muted">${esc(n.who)}</span>${st}</div>
       ${n.lead && !dv? `<div class="nc-lead">${esc(n.lead)}</div>` : ""}<b class="nc-t">${esc(n.title)}</b><b class="nc-eq">${esc(n.eq||L.name)} ${n.qty} ${esc(L.unit)}</b>
@@ -5084,13 +5095,14 @@ function needGap(){   // 已抽出的需求（不論接不接受）對比門市�
   const sur=Math.max(0, +simCore(simNow(),{ served:{} }).diff.toFixed(1)), dem=+needList().reduce((a,n)=>a+needKwh({ ...n, builtin:true }),0).toFixed(1);
   return { sur, dem, over: dem>sur, gap:+(sur-dem).toFixed(1), empty: !poolLeft("need").length };
 }
-function needEndWhy(){ if(!S.ctl?.needDraw) return "還沒抽需求卡"; if(needPending()) return "先等社會組決定上一張需求"; return ""; }   // Karen 1210：取消「需求要超過餘電才能停」，隨時可按下一步
+function needEndWhy(){ if(!S.ctl?.needDraw) return "還沒抽需求卡"; if(needPending()) return "先等社會組決定上一張需求"; if(needFixPending()) return "先等社會組處理接不住的需求"; return ""; }   // Karen 1210：取消「需求要超過餘電才能停」，隨時可按下一步
 function needGapHTML(){ if(!S.ctl?.needDraw && !needsOn()) return ""; const g=needGap(), pct=g.sur>0? Math.min(100, g.dem/g.sur*100) : 100;
   return `<div class="needgap ${g.over?"over":""}"><div class="ng-row"><span>已抽需求 <b>${fmt1(g.dem)}</b> 度</span><span>／可用餘電 <b>${fmt1(g.sur)}</b> 度</span></div><div class="ng-msg">${g.over? "需求已超過餘電" : g.empty? "需求池已抽光" : `還差 ${fmt1(Math.max(0,g.gap))} 度才超過餘電`}・可隨時按「下一步：停止抽需求卡」</div></div>`; }
 function needOneBtns(){
   const nd=S.ctl.needDraw, left=poolLeft("need").length, pd=needPending(), hot=flowStep()?.k==="needs";
   if(nd?.end) return `<span class="small ok">✓ 已停止抽需求卡（${needList().length} 張）</span>`;
-  return `<div class="row" style="gap:6px">${pd? `<span class="small warn">等社會組決定</span>` : left? `<button class="${hot?"primary":""}" data-act="needone"${dis(!!S.rolling,"正在抽另一支籤")}>${nd?"再抽一張需求卡":"抽一張需求卡"}</button>` : `<span class="small dim">池內沒有卡</span>`}${nd&&!pd? `<button class="small ${needEndWhy()?"":"primary"}" data-act="needend"${needEndWhy()? dis(true,needEndWhy()) : ""}>下一步：停止抽需求卡</button>` : ""}</div>${needGapHTML()}`;
+  const nf=needFixPending();
+  return `<div class="row" style="gap:6px">${pd? `<span class="small warn">等社會組決定</span>` : nf? `<span class="small warn">${openReq()? "等技術組找外部電源" : "等社會組處理接不住的需求"}</span>` : left? `<button class="${hot?"primary":""}" data-act="needone"${dis(!!S.rolling,"正在抽另一支籤")}>${nd?"再抽一張需求卡":"抽一張需求卡"}</button>` : `<span class="small dim">池內沒有卡</span>`}${nd&&!pd&&!nf? `<button class="small ${needEndWhy()?"":"primary"}" data-act="needend"${needEndWhy()? dis(true,needEndWhy()) : ""}>下一步：停止抽需求卡</button>` : ""}</div>${needGapHTML()}`;
 }
 function needCardHTML(compact){
   const id="pool-need", c=S.ctl||{}, nd=c.needDraw, left=poolLeft("need"), rolling=S.rolling===id||S.rolling==="needcombo", lock=drawLock(id), list=needList(), hot=flowStep()?.who==="host" && flowStep()?.k==="needs";
@@ -5127,7 +5139,7 @@ function modeLiveHTML(){
     ${a.text?`<div class="small">理由：${esc(a.text)}</div>`:""}</div>`;
 }
 /* Karen 1210：所有決策畫面上實況（輪到哪組就同步投影該組畫面） */
-const MIR_STEPS = ["mode","needsrc","needdec","more","pick","rank"];
+const MIR_STEPS = ["mode","needsrc","needdec","needfix","more","pick","rank"];
 const mirKey = fs => fs.k+"-"+(fs.id||"")+"-"+(S.ctl?.seg??"");
 function mirrorHTML(g, fs){
   if(g==="soc" && S.eqDlg) return eqDlgHTML();
@@ -5585,6 +5597,7 @@ document.addEventListener("click", async ev=>{
     case "discdel": { const g=myG(); if(!isOp(g)) break; if(!confirm("刪除這則綜合討論？")) break; if(saveSt(g,{ disc:(ST(g).disc||[]).filter(x=>x.id!==d.id) })){ delete S.draft["disc"+d.id]; toast("已刪除"); } render(); break; }
     case "clashsave": { const g=myG(), i=+d.i, t=($(`[data-input="clashans"][data-i="${i}"]`)?.value||"").trim(); if(!t){ toast("先寫內容"); break; } if(saveSt(g,{ clashAns:{ ...(ST(g).clashAns||{}), [i]:{ text:t, at:T, ts:Date.now() } } })){ delete S.draft["clash"+i]; toast("已送出，成果牆會顯示"); } render(); break; }
     case "ndsel": { S.draft.ndSel={ ...(S.draft.ndSel||{}), [d.id]: (S.draft.ndSel||{})[d.id]===d.v? null : d.v }; render(); break; }
+    case "needhold": { if(!isOp("soc") || flowStep()?.k!=="needfix" || flowStep()?.id!==d.id){ toast("還沒輪到社會組處理這張"); break; } const cur=needDecs()[d.id]; if(!cur) break; if(saveSt("soc",{ needDec:{ ...needDecs(), [d.id]:{ ...cur, hold:{ at:T, ts:Date.now() } } } })) toast("暫不處理，主持人可以繼續抽需求卡"); render(); break; }
     case "needdec": { if(!d.v){ toast("先選接受或不接受"); break; } if(flowStep()?.k!=="needdec" || flowStep()?.id!==d.id){ toast("還沒輪到社會組決定這張"); break; } if(S.draft.ndSel) S.draft.ndSel[d.id]=null; const why=$(`[data-input="ndwhy"][data-id="${d.id}"]`)?.value||""; if(saveSt("soc",{ needDec:{ ...needDecs(), [d.id]:{ v:d.v, why, at:T, ts:Date.now() } } })) toast(d.v==="accept"? "已接受，依接受順序供電" : "不接受這項需求"); render(); break; }
     case "listneeds": ctlUpdate({ needsListed:{ at:nowM(), ts:Date.now() } }); break;
     case "ndopen": S.ndOpen = S.ndOpen===d.id? null : d.id; render(); break;
@@ -5602,7 +5615,7 @@ document.addEventListener("click", async ev=>{
     case "drawr1": if(drawLock("ev")){ toast(drawLock("ev")); break; } doDrawR1(); break;
     case "draw": if(drawLock(d.id)){ toast(drawLock(d.id)); break; } doDraw(d.id); break;
     case "assignneed": { if(S.ctl.seg!==2){ toast("狀況卡 1-B 才能指定需求卡"); break; } if(drawnIds("need").has(d.id) || !poolLeft("need").some(c=>c.id===d.id)) break;
-      if(needOne()){ if(S.ctl.needDraw?.end){ toast("已停止抽需求卡"); break; } if(needPending()){ toast("先等社會組決定上一張需求"); break; } const nd=S.ctl.needDraw||{}, at=nowM(); await ctlUpdate({ needDraw:{ one:true, ids:[ ...(nd.ids||[]), d.id ], ats:{ ...(nd.ats||{}), [d.id]:at }, at:nd.at??at, ts:Date.now(), last:d.id, end:null } }); }
+      if(needOne()){ if(S.ctl.needDraw?.end){ toast("已停止抽需求卡"); break; } if(needPending()){ toast("先等社會組決定上一張需求"); break; } if(needFixPending()){ toast("先等社會組處理接不住的需求"); break; } const nd=S.ctl.needDraw||{}, at=nowM(); await ctlUpdate({ needDraw:{ one:true, ids:[ ...(nd.ids||[]), d.id ], ats:{ ...(nd.ats||{}), [d.id]:at }, at:nd.at??at, ts:Date.now(), last:d.id, end:null } }); }
       else await ctlUpdate({ pool:[ ...(S.ctl.pool||[]), { t:"need", id:d.id, at:nowM(), ts:Date.now(), pick:true } ] });
       S.cardView=null; S.flash="pool-need"; toast("已指定需求卡"); render(); setTimeout(()=>{ S.flash=null; },1700); break; }
     case "assignsup": { if((S.ctl.seg??0)<1){ toast("狀況卡 1-A 後才能指定"); break; } if(drawnIds("sup").has(d.id) || !poolLeft("sup").some(c=>c.id===d.id)) break; const t=ST("tech");
