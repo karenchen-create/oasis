@@ -2042,6 +2042,8 @@ table.resord td{vertical-align:middle}
 .liveview .lv-left .ld-row>.ld-k{white-space:nowrap;overflow-wrap:normal}
 .liveview .lv-left .ld-row.ld-mode{grid-column:1/-1}
 .dmeqbtn{padding:2px 10px !important;font-size:12px !important;min-height:0 !important}
+.lvdmeq .linksbox.eqbox{width:100% !important;max-width:none !important;max-height:none !important;box-shadow:none !important;background:transparent !important;border:0 !important;padding:0 !important}
+.lvdmeq .eqmain{max-height:none !important;overflow:visible !important}
 </style>
 </head>
 <body>
@@ -4116,10 +4118,12 @@ const demoDone = () => ST("tech").demoDone!=null;
 const demoActive = () => !!S.ctl && S.ctl.seg===1 && flowStep()?.k==="plan";
 function demoState(){ const d=ST("tech").demo||{}; return { load:d.load||"1", src:d.src||[], on:!!d.on }; }
 const DEMO_CATS = { "123":[1,2,3,4,5], "12":[1,2,3], "1":[1,2] };   // Karen 1210：三個試算情境各開哪些類別
-function dmEqDlgHTML(){ const L=DEMO_LOADS.find(x=>x.k===S.dmEq); if(!L) return "";
+const dmEqKey = () => S.dmEq || (myG()==="tech"? ST("tech").dmEq?.k : null) || null;   // Karen 1210：技術組打開的情境存在雲端，實況同步
+function dmEqDlgHTML(live){ const L=DEMO_LOADS.find(x=>x.k===(live? ST("tech").dmEq?.k : dmEqKey())); if(!L) return "";
   const cs=DEMO_CATS[L.k]||[], it=EQ_DEF.map(x=>({ ...x, on:cs.includes(x.c) })), kc=eqKC(it);
   const cats=EQ_CATS.map(k=>`<div class="eqcat"><div class="eqcat-h"><b>${["一","二","三","四","五"][k.c-1]}、${esc(k.name)}</b><span class="eqcat-r"><span class="small">小計 <b>${+kc[k.c].toFixed(2)}</b> kW</span></span></div><div class="eqrows">${it.filter(x=>x.c===k.c).map(x=>`<label class="eqrow ${x.on?"on":""}"><input type="checkbox" disabled ${x.on?"checked":""}><span class="eqn">${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}</span><span class="eqf">${x.kw}</span><span class="eqf">×${x.qty}</span><b class="eqtot">${+(x.kw*x.qty).toFixed(2)} kW</b></label>`).join("")}</div></div>`).join("");
-  return `<div class="linksov" role="dialog" aria-label="試算情境的用電內容"><div class="linksbox eqbox"><div class="row between"><div><div class="eyebrow">技術組試算情境：${esc(L.name)}</div><h2 style="font-size:20px;margin:2px 0">超商門市設備清單</h2><div class="small muted">勾選＝這個情境會開的設備。只能看，不能改。</div></div><button data-act="dmeqclose">關閉 ✕</button></div><div class="eqmain"><div class="eqgrid">${cats}</div></div><div class="eqfoot"><div>合計 <b class="eqbig">${L.kw}</b> kW</div></div></div></div>`;
+  const box=`<div class="linksbox eqbox"><div class="row between"><div><div class="eyebrow">技術組試算情境：${esc(L.name)}</div><h2 style="font-size:20px;margin:2px 0">超商門市設備清單</h2><div class="small muted">勾選＝這個情境會開的設備。只能看，不能改。</div></div>${live? "" : `<button data-act="dmeqclose">關閉 ✕</button>`}</div><div class="eqmain"><div class="eqgrid">${cats}</div></div><div class="eqfoot"><div>合計 <b class="eqbig">${L.kw}</b> kW</div></div></div>`;
+  return live? box : `<div class="linksov" role="dialog" aria-label="試算情境的用電內容">${box}</div>`;
 }
 function demoHTML(interactive){
   const T=simNow(), R=D("batt")? run() : null, d=demoState();
@@ -5190,6 +5194,7 @@ function liveOverlayHTML(){
   if(c.cardHold && c.cards?.[c.cardHold]){ const sc=SCARDS.find(x=>x.id===c.cardHold), fs=flowStep();
     if(sc) return withSkip("card-"+sc.id+"-"+(c.cards[sc.id].ts||0), `<div class="intro lvpanel lvcard"><div class="in-h">${esc(sc.title)}・${esc(sc.time)}</div><div class="lvc-sub">${esc(sc.sub)}</div><div class="lvc-story">${esc(sc.story).replace(/\n/g,"<br>")}</div>
       <div class="lvc-qs">${sc.qs.map(q=>{ const done=sentQ(q.g,q.id), now=fs?.qid===q.id, a=ST(q.g).answers?.[q.id]; return `<div class="lvc-q ${done?"done":now?"now":""}"><span class="lvc-who" style="--gc:${GROUPS[q.g].color}">${esc(q.role||GROUPS[q.g].name)}</span><span>${esc(q.text)}</span>${q.id==="1D-1"? d1Box() : ""}${done&&a?.text? `<div class="lvc-a">${esc(a.text)}</div>` : now&&q.quick? `<div class="lvc-a qcd" data-cd="${(c.cards[sc.id].ts||0)+QUICK_MS}">倒數 ${mmss(quickLeft(q))}</div>` : ""}</div>`; }).join("")}</div></div>`); }
+  { const dq=ST("tech").dmEq; if(dq?.k){ const b=dmEqDlgHTML(true); if(b) return withSkip("dmeq-"+(dq.ts||0), `<div class="intro lvpanel lvdmeq">${b}</div>`); } }
   const m=ST("soc").answers?.["1A-1"];
   if(m?.choice && m.sent!=null && c.seg>=1 && Date.now()-liveFirst("modedone-"+m.sent+m.choice)<15000){ const o=SCARDS[0].qs[0].opts.find(x=>x[0]===m.choice);
     return withSkip("modedone-"+m.sent, `<div class="intro lvdone"><div class="eyebrow" style="color:var(--soc)">社會組決定營運模式・${hm(m.sent)}</div><div class="in-big"><div class="num" style="color:var(--yellow)">${esc(o?.[1]||"")}</div>${m.text?`<div class="lbl">理由：${esc(m.text)}</div>`:""}</div></div>`); }
@@ -5660,8 +5665,8 @@ document.addEventListener("click", async ev=>{
     case "eqopen": { if(!isOp("soc")) break; S.eqDlg={ mode:d.m||"mode", need:d.id||null }; S.draft.eq=JSON.parse(JSON.stringify(eqItems())); S.draft.eqWhy=""; S.draft.eqNeed=null; render(); break; }
     case "eqneedtog": { const nd=needDecs(); S.draft.eqNeed=S.draft.eqNeed||{}; const cur= d.id in S.draft.eqNeed? S.draft.eqNeed[d.id] : !nd[d.id]?.off; S.draft.eqNeed[d.id]=!cur; eqRender(); break; }
     case "eqclose": S.eqDlg=null; S.draft.eq=null; render(); break;
-    case "dmeq": ev.stopPropagation(); S.dmEq=d.v; render(); break;
-    case "dmeqclose": S.dmEq=null; render(); break;
+    case "dmeq": ev.stopPropagation(); if(isOp("tech")) saveSt("tech",{ dmEq:{ k:d.v, ts:Date.now() } }); else S.dmEq=d.v; render(); break;
+    case "dmeqclose": S.dmEq=null; if(isOp("tech") && ST("tech").dmEq) saveSt("tech",{ dmEq:null }); render(); break;
     case "eqtog": { const x=(S.draft.eq||[]).find(y=>y.id===d.id); if(x){ x.on=!x.on; } eqRender(); break; }
     case "eqall": { const c=+d.c, list=(S.draft.eq||[]).filter(y=>y.c===c), any=list.some(y=>y.on); list.forEach(y=>y.on=!any); eqRender(); break; }
     case "eqadd": { const c=+d.c, nm=($(`[data-input="eqnew"][data-c="${c}"]`)?.value||"").trim(), kw=+($(`[data-input="eqnewkw"][data-c="${c}"]`)?.value||0), qty=+($(`[data-input="eqnewqty"][data-c="${c}"]`)?.value||1);
