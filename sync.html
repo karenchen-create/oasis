@@ -4118,7 +4118,7 @@ const demoDone = () => ST("tech").demoDone!=null;
 const demoActive = () => !!S.ctl && S.ctl.seg===1 && flowStep()?.k==="plan";
 function demoState(){ const d=ST("tech").demo||{}; return { load:d.load||"1", src:d.src||[], on:!!d.on }; }
 const DEMO_CATS = { "123":[1,2,3,4,5], "12":[1,2,3], "1":[1,2] };   // Karen 1210：三個試算情境各開哪些類別
-const dmEqKey = () => S.dmEq || (myG()==="tech"? ST("tech").dmEq?.k : null) || null;   // Karen 1210：技術組打開的情境存在雲端，實況同步
+const dmEqKey = () => S.dmEq || null;   // Karen 1210：技術組打開的情境存在雲端，實況同步
 function dmEqDlgHTML(live){ const L=DEMO_LOADS.find(x=>x.k===(live? ST("tech").dmEq?.k : dmEqKey())); if(!L) return "";
   const cs=DEMO_CATS[L.k]||[], it=EQ_DEF.map(x=>({ ...x, on:cs.includes(x.c) })), kc=eqKC(it);
   const cats=EQ_CATS.map(k=>`<div class="eqcat"><div class="eqcat-h"><b>${["一","二","三","四","五"][k.c-1]}、${esc(k.name)}</b><span class="eqcat-r"><span class="small">小計 <b>${+kc[k.c].toFixed(2)}</b> kW</span></span></div><div class="eqrows">${it.filter(x=>x.c===k.c).map(x=>`<label class="eqrow ${x.on?"on":""}"><input type="checkbox" disabled ${x.on?"checked":""}><span class="eqn">${esc(x.name)}${x.note?`<small>${esc(x.note)}</small>`:""}</span><span class="eqf">${x.kw}</span><span class="eqf">×${x.qty}</span><b class="eqtot">${+(x.kw*x.qty).toFixed(2)} kW</b></label>`).join("")}</div></div>`).join("");
@@ -5168,8 +5168,11 @@ function mirrorLiveHTML(){
 function mirFit(){ const b=$('.lv-intro.mir .lvmir-b'), inn=b?.firstElementChild; if(!inn) return;
   if(b.closest('.lvmir.wide')){ const bx=inn.querySelector('.linksbox, .pickbox'), g=flowStep()?.who; if(bx){ const t=(S.mir?.[g]?.sc||0)*(bx.scrollHeight-bx.clientHeight); if(Math.abs(bx.scrollTop-t)>2) bx.scrollTo({ top:t, behavior:"smooth" }); } return; }
   const W=b.clientWidth, H=b.clientHeight, fk=W+"x"+H+":"+inn.innerHTML.length; if(inn.dataset.fit===fk) return; inn.dataset.fit=fk;   // Karen 1210：內容少時放大填滿粉紅框
-  let sc=1; for(let i=0;i<6;i++){ inn.style.width=(W/sc)+"px"; const ns=Math.min(1.8, H/Math.max(1,inn.scrollHeight)); if(Math.abs(ns-sc)<0.01){ sc=ns; break; } sc=ns; }
-  inn.style.width=(W/sc)+"px"; inn.style.transform= Math.abs(sc-1)>0.01? `scale(${sc})` : ""; }
+  // Karen 1210：改用二分法找「剛好放得下」的最大比例（每次結果一致），同一步驟內沿用上次比例，避免畫面忽大忽小
+  inn.style.transform=""; const fits=x=>{ inn.style.width=(W/x)+"px"; return inn.scrollHeight*x<=H+1; };
+  let sc; if(fits(1.8)) sc=1.8; else { let lo=0.3, hi=1.8; for(let i=0;i<14;i++){ const m=(lo+hi)/2; if(fits(m)) lo=m; else hi=m; } sc=lo; }
+  const mk=mirKey(flowStep()||{}); if(S.mirFitK===mk && S.mirFitSc && S.mirFitSc<=sc && S.mirFitSc>=sc*0.85) sc=S.mirFitSc; S.mirFitK=mk; S.mirFitSc=sc;
+  inn.style.width=(W/sc)+"px"; inn.style.transform= Math.abs(sc-1)>0.01? `scale(${sc.toFixed(4)})` : ""; }
 function resLiveHTML(){   // Karen 1210：第一步看資源（既有＋可引進），置中
   const cap=D("batt")? capNow() : null, srcT=SRC_TYPES;
   const tile=(art,nm,sub)=>`<div class="rt"><div class="gc-art ${art}">${gcArt(art)}</div><b>${esc(nm)}</b><span>${esc(sub)}</span></div>`;
@@ -5188,13 +5191,13 @@ function r1DrawLiveHTML(){   // Karen 1210：三種既有資源的抽籤結果�
 function liveOverlayHTML(){
   const c=S.ctl; if(!c) return "";
   const k=flowStep()?.k;
+  { const dq=ST("tech").dmEq; if(dq?.k){ const b=dmEqDlgHTML(true); if(b) return withSkip("dmeq-"+(dq.ts||0), `<div class="intro lvpanel lvdmeq">${b}</div>`); } }   // Karen 1210：技術組打開的用電內容清單優先上實況
   const ih=introHTML(); if(ih) return withSkip("intro-"+k, ih);
   if(k==="res") return withSkip("res", resLiveHTML());
   { const dr=r1DrawLiveHTML(); if(dr) return dr; }
   if(c.cardHold && c.cards?.[c.cardHold]){ const sc=SCARDS.find(x=>x.id===c.cardHold), fs=flowStep();
     if(sc) return withSkip("card-"+sc.id+"-"+(c.cards[sc.id].ts||0), `<div class="intro lvpanel lvcard"><div class="in-h">${esc(sc.title)}・${esc(sc.time)}</div><div class="lvc-sub">${esc(sc.sub)}</div><div class="lvc-story">${esc(sc.story).replace(/\n/g,"<br>")}</div>
       <div class="lvc-qs">${sc.qs.map(q=>{ const done=sentQ(q.g,q.id), now=fs?.qid===q.id, a=ST(q.g).answers?.[q.id]; return `<div class="lvc-q ${done?"done":now?"now":""}"><span class="lvc-who" style="--gc:${GROUPS[q.g].color}">${esc(q.role||GROUPS[q.g].name)}</span><span>${esc(q.text)}</span>${q.id==="1D-1"? d1Box() : ""}${done&&a?.text? `<div class="lvc-a">${esc(a.text)}</div>` : now&&q.quick? `<div class="lvc-a qcd" data-cd="${(c.cards[sc.id].ts||0)+QUICK_MS}">倒數 ${mmss(quickLeft(q))}</div>` : ""}</div>`; }).join("")}</div></div>`); }
-  { const dq=ST("tech").dmEq; if(dq?.k){ const b=dmEqDlgHTML(true); if(b) return withSkip("dmeq-"+(dq.ts||0), `<div class="intro lvpanel lvdmeq">${b}</div>`); } }
   const m=ST("soc").answers?.["1A-1"];
   if(m?.choice && m.sent!=null && c.seg>=1 && Date.now()-liveFirst("modedone-"+m.sent+m.choice)<15000){ const o=SCARDS[0].qs[0].opts.find(x=>x[0]===m.choice);
     return withSkip("modedone-"+m.sent, `<div class="intro lvdone"><div class="eyebrow" style="color:var(--soc)">社會組決定營運模式・${hm(m.sent)}</div><div class="in-big"><div class="num" style="color:var(--yellow)">${esc(o?.[1]||"")}</div>${m.text?`<div class="lbl">理由：${esc(m.text)}</div>`:""}</div></div>`); }
@@ -5665,8 +5668,8 @@ document.addEventListener("click", async ev=>{
     case "eqopen": { if(!isOp("soc")) break; S.eqDlg={ mode:d.m||"mode", need:d.id||null }; S.draft.eq=JSON.parse(JSON.stringify(eqItems())); S.draft.eqWhy=""; S.draft.eqNeed=null; render(); break; }
     case "eqneedtog": { const nd=needDecs(); S.draft.eqNeed=S.draft.eqNeed||{}; const cur= d.id in S.draft.eqNeed? S.draft.eqNeed[d.id] : !nd[d.id]?.off; S.draft.eqNeed[d.id]=!cur; eqRender(); break; }
     case "eqclose": S.eqDlg=null; S.draft.eq=null; render(); break;
-    case "dmeq": ev.stopPropagation(); if(isOp("tech")) saveSt("tech",{ dmEq:{ k:d.v, ts:Date.now() } }); else S.dmEq=d.v; render(); break;
-    case "dmeqclose": S.dmEq=null; if(isOp("tech") && ST("tech").dmEq) saveSt("tech",{ dmEq:null }); render(); break;
+    case "dmeq": ev.stopPropagation(); S.dmEq=d.v; if(S.view!=="live" && (myG()==="tech" || isHost())) hostSaveSt("tech",{ dmEq:{ k:d.v, ts:Date.now() } }); render(); break;   // Karen 1210：技術組任何裝置或主持人打開都上實況
+    case "dmeqclose": S.dmEq=null; if(S.view!=="live" && (myG()==="tech" || isHost()) && ST("tech").dmEq) hostSaveSt("tech",{ dmEq:null }); render(); break;
     case "eqtog": { const x=(S.draft.eq||[]).find(y=>y.id===d.id); if(x){ x.on=!x.on; } eqRender(); break; }
     case "eqall": { const c=+d.c, list=(S.draft.eq||[]).filter(y=>y.c===c), any=list.some(y=>y.on); list.forEach(y=>y.on=!any); eqRender(); break; }
     case "eqadd": { const c=+d.c, nm=($(`[data-input="eqnew"][data-c="${c}"]`)?.value||"").trim(), kw=+($(`[data-input="eqnewkw"][data-c="${c}"]`)?.value||0), qty=+($(`[data-input="eqnewqty"][data-c="${c}"]`)?.value||1);
